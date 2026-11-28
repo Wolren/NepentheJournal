@@ -70,6 +70,56 @@ class QuickLogTest {
     }
 
     @Test
+    fun aLinkWithoutAUnitTakesTheSubstanceTypicalUnit() {
+        val repo = JournalRepository()
+        repo.upsertSubstance(
+            app.journal.model.Substance(
+                id = "cid:5761", createdAt = 0L, updatedAt = 0L, cachedAt = 0L,
+                sourceVersion = "test", name = "LSD",
+                dosageBands = mapOf("light" to "50-75 µg", "common" to "75-150 µg"),
+            )
+        )
+
+        val request = QuickLog.parse("nepenthe://quicklog?substance=LSD&amount=100")!!
+        val outcome = QuickLog.apply(repo, request)
+
+        assertTrue(outcome is QuickLogOutcome.Logged, "expected a logged outcome, got $outcome")
+        assertEquals("µg", repo.doses.value.single().unit, "a unitless link must not land on mg for LSD")
+        assertTrue(outcome.summary.contains("100 µg"), "the summary names the unit it wrote: ${outcome.summary}")
+    }
+
+    @Test
+    fun aLinkWithoutAUnitFallsBackToMgWithoutBands() {
+        val repo = JournalRepository()
+        repo.upsertSubstance(
+            app.journal.model.Substance(
+                id = "sub:unknown", createdAt = 0L, updatedAt = 0L, cachedAt = 0L,
+                sourceVersion = "test", name = "Unbanded",
+            )
+        )
+
+        QuickLog.apply(repo, QuickLog.parse("nepenthe://quicklog?substance=Unbanded&amount=10")!!)
+
+        assertEquals("mg", repo.doses.value.single().unit, "no bands means the old default stays")
+    }
+
+    @Test
+    fun anExplicitLinkUnitWinsOverTheBand() {
+        val repo = JournalRepository()
+        repo.upsertSubstance(
+            app.journal.model.Substance(
+                id = "cid:5761", createdAt = 0L, updatedAt = 0L, cachedAt = 0L,
+                sourceVersion = "test", name = "LSD",
+                dosageBands = mapOf("common" to "75-150 µg"),
+            )
+        )
+
+        QuickLog.apply(repo, QuickLog.parse("nepenthe://quicklog?substance=LSD&amount=1&unit=mg")!!)
+
+        assertEquals("mg", repo.doses.value.single().unit, "the link names the unit, so the link wins")
+    }
+
+    @Test
     fun unknownSubstanceFailsWithoutWriting() {
         val repo = JournalRepository()
         val request = QuickLog.parse("nepenthe://quicklog?substance=Unobtainium&amount=1")!!

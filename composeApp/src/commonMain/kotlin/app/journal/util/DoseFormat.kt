@@ -3,15 +3,19 @@ package app.journal.util
 /**
  * Pure helpers for reading and rendering dose magnitudes.
  *
- * Three jobs, all free of Compose / repository / clock so they can be pinned
+ * Four jobs, all free of Compose / repository / clock so they can be pinned
  * from commonTest:
  *  - parse the free-text dosage bands a Substance carries ("75-150 µg"),
  *  - normalise a dose unit so a band can be compared against a logged dose,
+ *  - pick the unit and the text of the band that names a typical dose,
  *  - format an amount for UI text without "2400.0" noise.
  */
 
 /** One parsed dosage band, e.g. "75-150 µg": min 75.0, max 150.0, unit "µg". */
 data class ParsedDoseBand(val min: Double, val max: Double, val unit: String)
+
+/** The band that names a typical dose, e.g. text "75-150 µg" in unit "µg". */
+data class TypicalDoseBand(val text: String, val unit: String)
 
 private val numberPattern = Regex("""\d+(?:\.\d+)?""")
 private val trailingUnitPattern = Regex("""([A-Za-zµμ]+)\s*$""")
@@ -45,6 +49,61 @@ fun normalizeDoseUnit(unit: String): String =
         .replace('μ', 'u')   // Greek small letter mu U+03BC
         .replace("mcg", "ug")
         .replace(" ", "")
+
+/** Keys are [normalizeDoseUnit] output; values are the spellings the app logs. */
+private val canonicalUnitSpellings = mapOf(
+    "ug" to "µg", "microgram" to "µg", "micrograms" to "µg",
+    "mg" to "mg", "milligram" to "mg", "milligrams" to "mg",
+    "g" to "g", "gram" to "g", "grams" to "g",
+    "kg" to "kg", "kilogram" to "kg", "kilograms" to "kg",
+    "ng" to "ng", "nanogram" to "ng", "nanograms" to "ng",
+    "ml" to "ml", "millilitre" to "ml", "millilitres" to "ml",
+    "milliliter" to "ml", "milliliters" to "ml",
+    "iu" to "IU",
+)
+
+/**
+ * Spelling a logged dose should carry, e.g. "ug" becomes "µg" and "mL" becomes
+ * "ml". Rate units ("mg/kg", "mg/day") return null: a dose row holds one
+ * amount, not a rate. Units the table does not know pass through trimmed.
+ */
+fun canonicalDoseUnit(unit: String): String? {
+    val trimmed = unit.trim()
+    if (trimmed.isEmpty() || '/' in trimmed) return null
+    return canonicalUnitSpellings[normalizeDoseUnit(trimmed)] ?: trimmed
+}
+
+/**
+ * Bands a typical dose comes from, most typical first. "Heavy" is last: it is a
+ * toxicity band, and only a substance with no other band should lend it a unit.
+ */
+private val typicalBandOrder = listOf("common", "strong", "light", "threshold", "heavy")
+
+/**
+ * The band that best describes a typical dose, with its unit in canonical
+ * spelling. The catalog keeps every tier in the source's own unit, so LSD reads
+ * 75-150 µg while most substances read mg; a new dose row should start in the
+ * unit the user actually doses in, not in a fixed default.
+ *
+ * Null when no band parses or none names a unit a dose row can hold, so callers
+ * keep their own fallback.
+ */
+fun typicalDoseBand(bands: Map<String, String>): TypicalDoseBand? {
+    for (band in typicalBandOrder) {
+        val raw = bands[band]?.trim() ?: continue
+        if ('/' in raw) continue   // a rate like "12-16 mg/kg" parses its unit as "kg"
+        val parsed = parseDoseBand(raw) ?: continue
+        if (parsed.max <= 0.0) continue
+        val unit = canonicalDoseUnit(parsed.unit) ?: continue
+        val text = if (parsed.min == parsed.max) {
+            "${formatDoseAmount(parsed.min)} $unit"
+        } else {
+            "${formatDoseAmount(parsed.min)}-${formatDoseAmount(parsed.max)} $unit"
+        }
+        return TypicalDoseBand(text = text, unit = unit)
+    }
+    return null
+}
 
 private val referenceBandOrder = listOf("common", "strong", "light", "threshold")
 

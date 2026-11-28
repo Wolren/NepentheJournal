@@ -2,13 +2,16 @@ package app.journal.ui.session
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import app.journal.data.JournalRepository
@@ -86,6 +89,110 @@ class SessionCreationE2ETest {
             val dose = assertNotNull(saved, "the dialog must emit a dose")
             assertEquals(100.0, dose.amount)
             assertEquals("sub:test", dose.substanceId)
+        }
+    }
+
+    /**
+     * LSD-shaped bands: the case a fixed mg default broke. The dialog must open
+     * these substances in the unit their own typical band is written in.
+     */
+    private fun microgramSubstance() = testSubstance().copy(
+        id = "sub:microgram",
+        name = "Lysergic Test",
+        dosageBands = mapOf("light" to "50-75 µg", "common" to "75-150 µg"),
+    )
+
+    @Test
+    fun doseDialogStartsInTheSubstanceTypicalUnit() = runBlocking {
+        runComposeUiTest {
+            var saved: Dose? = null
+            setContent {
+                MaterialTheme {
+                    DoseEditDialog(
+                        substances = listOf(microgramSubstance()),
+                        sessionStartTime = 1_700_000_000_000L,
+                        initialDose = null,
+                        onDismiss = {},
+                        onSave = { saved = it },
+                    )
+                }
+            }
+            waitForIdle()
+
+            onNodeWithTag("dose-substance").performTextInput("Lysergic")
+            waitUntil(timeoutMillis = 2_000) {
+                onAllNodesWithText("Lysergic Test").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText("Lysergic Test").performClick()
+            waitForIdle()
+
+            onNodeWithTag("dose-typical").assert(hasText("Typical 75-150 µg"))
+            onNodeWithTag("dose-amount").performTextInput("100")
+            onNodeWithTag("dose-save").performClick()
+            waitForIdle()
+
+            val dose = assertNotNull(saved, "the dialog must emit a dose")
+            assertEquals("µg", dose.unit, "LSD is dosed in micrograms, so the row starts there")
+        }
+    }
+
+    @Test
+    fun aUnitPickedByHandOutranksTheSubstanceDefault() = runBlocking {
+        runComposeUiTest {
+            var saved: Dose? = null
+            setContent {
+                MaterialTheme {
+                    DoseEditDialog(
+                        substances = listOf(microgramSubstance()),
+                        sessionStartTime = 1_700_000_000_000L,
+                        initialDose = null,
+                        onDismiss = {},
+                        onSave = { saved = it },
+                    )
+                }
+            }
+            waitForIdle()
+
+            onNodeWithTag("dose-substance").performTextInput("Lysergic")
+            waitUntil(timeoutMillis = 2_000) {
+                onAllNodesWithText("Lysergic Test").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText("Lysergic Test").performClick()
+            waitForIdle()
+
+            onNodeWithTag("dose-unit").performTextClearance()
+            onNodeWithTag("dose-unit").performTextInput("mg")
+            onNodeWithTag("dose-amount").performTextInput("1")
+            onNodeWithTag("dose-save").performClick()
+            waitForIdle()
+
+            val dose = assertNotNull(saved, "the dialog must emit a dose")
+            assertEquals("mg", dose.unit, "a typed unit wins over the band")
+        }
+    }
+
+    @Test
+    fun editingADoseKeepsItsStoredUnit() = runBlocking {
+        runComposeUiTest {
+            var saved: Dose? = null
+            setContent {
+                MaterialTheme {
+                    DoseEditDialog(
+                        substances = listOf(microgramSubstance()),
+                        sessionStartTime = 1_700_000_000_000L,
+                        initialDose = dose().copy(substanceId = "sub:microgram", unit = "mg"),
+                        onDismiss = {},
+                        onSave = { saved = it },
+                    )
+                }
+            }
+            waitForIdle()
+
+            onNodeWithTag("dose-save").performClick()
+            waitForIdle()
+
+            val dose = assertNotNull(saved, "the dialog must emit a dose")
+            assertEquals("mg", dose.unit, "an existing row keeps the unit it was saved with")
         }
     }
 

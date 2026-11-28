@@ -86,6 +86,64 @@ class DoseFormatTest {
 
 
     @Test
+    fun canonicalDoseUnitKeepsTheSpellingTheAppLogs() {
+        assertEquals("µg", canonicalDoseUnit("ug"), "seed spelling collapses to the micro sign")
+        assertEquals("µg", canonicalDoseUnit("mcg"), "abbreviation")
+        assertEquals("µg", canonicalDoseUnit("micrograms"), "word form")
+        assertEquals("mg", canonicalDoseUnit("milligrams"), "word form")
+        assertEquals("g", canonicalDoseUnit("grams"), "word form")
+        assertEquals("ml", canonicalDoseUnit("mL"), "casing")
+        assertEquals("IU", canonicalDoseUnit("iu"), "international units keep their capitals")
+        assertEquals("blotters", canonicalDoseUnit(" blotters "), "unknown units pass through trimmed")
+        assertNull(canonicalDoseUnit("mg/kg"), "a rate is not an amount")
+        assertNull(canonicalDoseUnit("  "), "blank names nothing")
+    }
+
+    @Test
+    fun typicalDoseBandReadsTheUnitTheSubstanceIsDosedIn() {
+        assertEquals(TypicalDoseBand("75-150 µg", "µg"), typicalDoseBand(lsdBands), "LSD is dosed in micrograms")
+        assertEquals(
+            TypicalDoseBand("1.5-2.5 g", "g"),
+            typicalDoseBand(mapOf("light" to "0.5-1.5 g", "common" to "1.5-2.5 g")),
+            "the common band leads, and grams stay grams"
+        )
+        assertEquals(
+            TypicalDoseBand("100 µg", "µg"),
+            typicalDoseBand(mapOf("threshold" to "100 ug")),
+            "a single band is enough, and its spelling is canonical"
+        )
+        assertEquals(
+            "mg",
+            typicalDoseBand(mapOf("common" to "1-2 mg", "light" to "500-800 µg"))?.unit,
+            "the typical band outranks a lower tier that is written in another unit"
+        )
+        assertEquals(
+            TypicalDoseBand("0.5-1 ml", "ml"),
+            typicalDoseBand(mapOf("common" to "0.5-1 mL")),
+            "liquid substances keep their volume unit"
+        )
+    }
+
+    @Test
+    fun typicalDoseBandRejectsWhatADoseRowCannotHold() {
+        assertNull(typicalDoseBand(emptyMap()), "no bands at all")
+        assertNull(typicalDoseBand(mapOf("common" to "as needed")), "no number, no unit")
+        assertNull(typicalDoseBand(mapOf("common" to "12-16 mg/kg")), "a per-kilogram rate is not an amount")
+        assertNull(typicalDoseBand(mapOf("common" to "0.3-0.6 mg/day")), "a per-day rate is not an amount")
+        assertNull(typicalDoseBand(mapOf("common" to "0-0 µg")), "a band that tops out at zero names nothing")
+        assertEquals(
+            "µg",
+            typicalDoseBand(mapOf("heavy" to "300-600 µg"))?.unit,
+            "heavy is the last resort, still better than a wrong mass unit"
+        )
+        assertEquals(
+            "seeds",
+            typicalDoseBand(mapOf("common" to "2-6 seeds"))?.unit,
+            "units the table does not know still default the field"
+        )
+    }
+
+    @Test
     fun formatDoseAmountDropsFloatNoise() {
         assertEquals("2400", formatDoseAmount(2400.0), "whole numbers keep no decimals")
         assertEquals("150", formatDoseAmount(150.0), "small whole numbers")

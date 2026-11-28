@@ -4,6 +4,7 @@ import app.journal.model.Dose
 import app.journal.model.Session
 import app.journal.model.StomachFullness
 import app.journal.util.currentTimeMillis
+import app.journal.util.typicalDoseBand
 import kotlinx.datetime.Instant
 
 /** One quick-log link: nepenthe://quicklog?substance=X&amount=27&unit=mg&route=oral&time=... */
@@ -75,6 +76,8 @@ object QuickLog {
         repo.upsertSession(session)
 
         val amount = request.amount
+        // A link without a unit takes the one the substance is dosed in, never a fixed mg.
+        val unit = request.unit ?: typicalDoseBand(match.dosageBands)?.unit ?: "mg"
         if (amount != null && amount > 0.0) {
             repo.upsertDose(
                 Dose(
@@ -88,7 +91,7 @@ object QuickLog {
                         ?: match.routesOfAdministration.firstOrNull()
                         ?: "oral",
                     amount = amount,
-                    unit = request.unit ?: "mg",
+                    unit = unit,
                     timestamp = time,
                     notes = request.notes,
                     stomachFullness = request.stomachFullness,
@@ -97,7 +100,7 @@ object QuickLog {
         }
         val summary = buildString {
             append(match.name)
-            if (amount != null) append(" ${formatAmount(amount)} ${request.unit ?: "mg"}")
+            if (amount != null) append(" ${formatAmount(amount)} $unit")
         }
         return QuickLogOutcome.Logged(session.id, summary)
     }

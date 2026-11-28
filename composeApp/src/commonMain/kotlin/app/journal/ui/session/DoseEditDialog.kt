@@ -28,6 +28,7 @@ import app.journal.model.Substance
 import app.journal.model.SubstanceSearch
 import app.journal.util.currentTimeMillis
 import app.journal.util.platformDeviceOrigin
+import app.journal.util.typicalDoseBand
 import kotlinx.coroutines.launch
 
 val ROA_OPTIONS = listOf(
@@ -103,6 +104,8 @@ fun DoseEditDialog(
     var selectedSubstanceId by remember { mutableStateOf(initialDose?.substanceId ?: "") }
     var amount by remember { mutableStateOf(initialDose?.amount?.toString() ?: "") }
     var unit by remember { mutableStateOf(initialDose?.unit ?: "mg") }
+    // A unit picked by hand outranks the substance default until the substance changes.
+    var unitChosen by remember { mutableStateOf(initialDose != null) }
     var roa by remember { mutableStateOf(initialDose?.routeOfAdministration ?: "Oral") }
     var isRedose by remember { mutableStateOf(initialDose?.redosing ?: false) }
     var isEstimate by remember { mutableStateOf(initialDose?.isDoseEstimate ?: false) }
@@ -121,6 +124,10 @@ fun DoseEditDialog(
         if (substanceSearch.isBlank()) emptyList()
         else SubstanceSearch.rank(substances, substanceSearch)
     }
+
+    val chosenSubstance = substances.find { it.id == selectedSubstanceId }
+    // Bands carry the source's own unit, so a new row starts the way the substance is dosed.
+    val typicalBand = chosenSubstance?.let { typicalDoseBand(it.dosageBands) }
 
     fun buildDose(): Dose? {
         val amt = amount.toDoubleOrNull() ?: return null
@@ -223,6 +230,8 @@ fun DoseEditDialog(
                                             onClick = {
                                                 selectedSubstanceId = sub.id
                                                 substanceSearch = ""
+                                                unitChosen = false
+                                                typicalDoseBand(sub.dosageBands)?.let { unit = it.unit }
                                             },
                                             color = Color.Transparent,
                                             modifier = Modifier.fillMaxWidth()
@@ -275,11 +284,11 @@ fun DoseEditDialog(
                         ) {
                             OutlinedTextField(
                                 value = unit,
-                                onValueChange = { unit = it },
+                                onValueChange = { unit = it; unitChosen = true },
                                 label = { Text("Unit") },
                                 singleLine = true,
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedUnit) },
-                                modifier = Modifier.menuAnchor().fillMaxWidth()
+                                modifier = Modifier.menuAnchor().fillMaxWidth().testTag("dose-unit")
                             )
                             ExposedDropdownMenu(
                                 expanded = expandedUnit,
@@ -288,7 +297,7 @@ fun DoseEditDialog(
                                 UNIT_OPTIONS.forEach { opt ->
                                     DropdownMenuItem(
                                         text = { Text(opt) },
-                                        onClick = { unit = opt; expandedUnit = false }
+                                        onClick = { unit = opt; unitChosen = true; expandedUnit = false }
                                     )
                                 }
                                 if (customUnits.isNotEmpty()) {
@@ -303,7 +312,7 @@ fun DoseEditDialog(
                                         filteredCustom.forEach { cu ->
                                             DropdownMenuItem(
                                                 text = { Text(cu.name) },
-                                                onClick = { unit = cu.name; expandedUnit = false },
+                                                onClick = { unit = cu.name; unitChosen = true; expandedUnit = false },
                                             )
                                         }
                                         if (customUnits.any { it.substanceId != selectedSubstanceId }) {
@@ -323,6 +332,14 @@ fun DoseEditDialog(
                                 }
                             }
                         }
+                    }
+                    if (typicalBand != null) {
+                        Text(
+                            "Typical ${typicalBand.text}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("dose-typical").padding(top = 4.dp)
+                        )
                     }
                 }
 

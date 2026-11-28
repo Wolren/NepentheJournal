@@ -21,6 +21,7 @@ import app.journal.model.TimelineEventType
 import app.journal.ui.components.*
 import app.journal.util.currentTimeMillis
 import app.journal.util.platformDeviceOrigin
+import app.journal.util.typicalDoseBand
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,6 +36,8 @@ internal fun QuickDoseDialog(
     var customSubstanceName by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var unit by remember { mutableStateOf("mg") }
+    // A unit picked by hand outranks the substance default until the substance changes.
+    var unitChosen by remember { mutableStateOf(false) }
     var route by remember { mutableStateOf("Oral") }
     var note by remember { mutableStateOf("") }
     var doseMinutesAgo by remember { mutableStateOf("") }
@@ -45,6 +48,8 @@ internal fun QuickDoseDialog(
     val chosenSubstanceId = if (selectedSubstanceId.isNotBlank()) selectedSubstanceId
         else if (customSubstanceName.isNotBlank()) "live:${customSubstanceName.lowercase().replace(" ", "_")}"
         else ""
+    // Bands carry the source's own unit, so the row starts the way the substance is dosed.
+    val typicalBand = substances.find { it.id == selectedSubstanceId }?.let { typicalDoseBand(it.dosageBands) }
     val parsedAmount = amount.toDoubleOrNull()
     val amountValid = parsedAmount != null && parsedAmount.isFinite() && parsedAmount >= 0.0
     val canSubmit = chosenSubstanceId.isNotBlank() && amountValid
@@ -80,7 +85,13 @@ internal fun QuickDoseDialog(
                         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                             filtered.take(50).forEach { sub ->
                                 DropdownMenuItem(text = { Text(sub.name) },
-                                    onClick = { selectedSubstanceId = sub.id; query = ""; expanded = false })
+                                    onClick = {
+                                        selectedSubstanceId = sub.id
+                                        query = ""
+                                        expanded = false
+                                        unitChosen = false
+                                        typicalDoseBand(sub.dosageBands)?.let { unit = it.unit }
+                                    })
                             }
                             if (filtered.size > 50) {
                                 DropdownMenuItem(text = {
@@ -98,7 +109,11 @@ internal fun QuickDoseDialog(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Amount") }, singleLine = true, modifier = Modifier.weight(1f).testTag("quick-dose-amount"))
-                    OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Unit") }, singleLine = true, modifier = Modifier.width(80.dp))
+                    OutlinedTextField(value = unit, onValueChange = { unit = it; unitChosen = true }, label = { Text("Unit") }, singleLine = true, modifier = Modifier.width(80.dp).testTag("quick-dose-unit"))
+                }
+                if (typicalBand != null) {
+                    Text("Typical ${typicalBand.text}", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("quick-dose-typical"))
                 }
 
                 var routeExpanded by remember { mutableStateOf(false) }
@@ -131,12 +146,16 @@ internal fun QuickDoseDialog(
                                 createdAt = now2, updatedAt = now2, deviceOrigin = platformDeviceOrigin(), cachedAt = now2, sourceVersion = "live"))
                         }
                     selectedSubstanceId = resolvedId
+                    // A typed name that matched the library takes the library's typical unit too.
+                    val resolved = repo.substances.value.firstOrNull { it.id == resolvedId }
+                    val doseUnit = if (unitChosen) unit
+                        else resolved?.let { typicalDoseBand(it.dosageBands)?.unit } ?: unit
                     val doseTime = now - (doseMinutesAgo.toLongOrNull() ?: 0L) * 60000L
                     repo.upsertDose(Dose(id = "dose:live:${now}_${session.id}", sessionId = session.id, substanceId = resolvedId,
-                        routeOfAdministration = route, amount = parsedAmount ?: 0.0, unit = unit,
+                        routeOfAdministration = route, amount = parsedAmount ?: 0.0, unit = doseUnit,
                         timestamp = doseTime, createdAt = now, updatedAt = now, deviceOrigin = platformDeviceOrigin()))
                     val doseBody = listOfNotNull(
-                        "$amount $unit $route".takeIf { it.isNotBlank() },
+                        "$amount $doseUnit $route".takeIf { it.isNotBlank() },
                         note.ifBlank { null }
                     ).joinToString("\n")
                     val resolvedName = repo.substances.value.firstOrNull { it.id == resolvedId }?.name

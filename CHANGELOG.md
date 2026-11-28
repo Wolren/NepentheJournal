@@ -8,6 +8,19 @@ Nepenthe Journal is free software under GPL-3.0-or-later.
 
 ## [Unreleased]
 
+### Added
+
+- The dose editor and the live quick-log dialog open in the unit the substance
+  is dosed in, read from its typical dosage band: LSD starts in µg, GHB in g,
+  LSA in seeds. A "Typical 75-150 µg" line under the amount names the band the
+  default came from.
+
+### Fixed
+
+- A quick-log link with no unit wrote mg for every substance, so 100 for LSD
+  landed as 100 mg. The link now takes the substance's typical unit and keeps
+  an explicit unit when the link names one.
+
 ## [0.3.0] - 2026-11-23
 
 The first stable release. Every packaged build now carries the reference
