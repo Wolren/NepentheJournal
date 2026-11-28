@@ -23,6 +23,10 @@ Nepenthe Journal is free software under GPL-3.0-or-later.
 
 ### Fixed
 
+- The scroll thumb on a card list changed length while scrolling, because the
+  stock adapter sizes it from the heights it has measured. A list whose cards
+  differ swung the thumb by 9 percent of the track in a test; the thumb is now
+  measured in items, so it keeps one length and only moves.
 - A quick-log link with no unit wrote mg for every substance, so 100 for LSD
   landed as 100 mg. The link now takes the substance's typical unit and keeps
   an explicit unit when the link names one.
