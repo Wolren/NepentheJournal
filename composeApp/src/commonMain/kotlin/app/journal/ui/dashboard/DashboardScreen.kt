@@ -35,6 +35,8 @@ import kotlinx.datetime.*
 import app.journal.ui.charts.ChartTheme
 import app.journal.ui.components.*
 import app.journal.ui.theme.isDarkTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun DashboardScreen(
@@ -60,8 +62,11 @@ fun DashboardScreen(
             toleranceMinute = currentTimeMillis() / 60_000L
         }
     }
-    val toleranceAll = remember(toleranceVersion, toleranceMinute) {
-        viewModel.toleranceCalculator.calculate(now = toleranceMinute * 60_000L)
+    // Modelled off the composition: the pass reads every dose, and a big journal made that a visible hitch.
+    val toleranceAll by produceState(initialValue = emptyList<ToleranceInfo>(), toleranceVersion, toleranceMinute) {
+        value = withContext(Dispatchers.Default) {
+            viewModel.toleranceCalculator.calculate(now = toleranceMinute * 60_000L)
+        }
     }
     val toleranceList = remember(toleranceAll) {
         val nonNone = toleranceAll.filter { it.level != ToleranceLevel.NONE }

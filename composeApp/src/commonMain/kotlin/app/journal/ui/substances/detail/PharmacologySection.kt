@@ -103,6 +103,14 @@ private val receptorRowOrder = Comparator<PlotRow> { a, b ->
     if (byLabel != 0) byLabel else a.type.compareTo(b.type)
 }
 
+/** Compiled once: these run per row and per selection, not per pass over the label. */
+private val DopamineLabel = Regex("""\bd[1-5]\b""")
+private val OpioidLabel = Regex("""\b(mor|kor|dor)\b""")
+private val HistamineLabel = Regex("""^h[1-4](\s+receptor)?$""")
+private val AdrenergicLabel = Regex("""^(alpha|beta|a|b|α|β)[- ]?[12][a-d]?$""")
+private val UniprotNine = Regex("""^[OPQ][0-9][A-Z0-9]{3}[0-9]$""")
+private val UniprotTen = Regex("""^[A-NR-Z][0-9][A-Z][A-Z0-9]{2}[0-9]$""")
+
 private fun familyOf(label: String, key: String): String {
     val l = label.trim().lowercase()
     val s = "$l $key".lowercase()
@@ -112,14 +120,14 @@ private fun familyOf(label: String, key: String): String {
         s.contains("nmda") || s.contains("ampa") || s.contains("kainate") ||
             s.contains("glutamate") || s.contains("mglu") -> "Glutamatergic"
         s.contains("5-ht") || s.contains("serotonin") || s.contains("htr") -> "Serotonergic"
-        Regex("""\bd[1-5]\b""").containsMatchIn(s) || s.contains("dopamine") || s.contains("drd") -> "Dopaminergic"
+        DopamineLabel.containsMatchIn(s) || s.contains("dopamine") || s.contains("drd") -> "Dopaminergic"
         s.contains("sigma") -> "Sigma"
         s.contains("opioid") || s.contains("nociceptin") ||
-            Regex("""\b(mor|kor|dor)\b""").containsMatchIn(s) -> "Opioid"
+            OpioidLabel.containsMatchIn(s) -> "Opioid"
         s.contains("cannabinoid") || s.contains("cb1") || s.contains("cb2") || s.contains("cnr") -> "Cannabinoid"
-        s.contains("histamine") || Regex("""^h[1-4](\s+receptor)?$""").matches(l) -> "Histaminergic"
+        s.contains("histamine") || HistamineLabel.matches(l) -> "Histaminergic"
         s.contains("adren") || s.contains("adrenoceptor") ||
-            Regex("""^(alpha|beta|a|b|α|β)[- ]?[12][a-d]?$""").matches(l) -> "Adrenergic"
+            AdrenergicLabel.matches(l) -> "Adrenergic"
         s.contains("transporter") || s.contains("sert") || s.contains("dat") || s.contains("net") -> "Transporters"
         s.contains("purinergic") || s.contains("p2x") || s.contains("p2y") -> "Purinergic"
         s.contains("channel") || s.contains("voltage-dependent") -> "Ion channel"
@@ -129,9 +137,10 @@ private fun familyOf(label: String, key: String): String {
 }
 
 /** UniProt accessions leak through when a source carries no protein name; they plot nothing useful. */
-private fun looksLikeAccession(label: String): Boolean =
-    Regex("""^[OPQ][0-9][A-Z0-9]{3}[0-9]$""").matches(label.trim()) ||
-        Regex("""^[A-NR-Z][0-9][A-Z][A-Z0-9]{2}[0-9]$""").matches(label.trim())
+private fun looksLikeAccession(label: String): Boolean {
+    val trimmed = label.trim()
+    return UniprotNine.matches(trimmed) || UniprotTen.matches(trimmed)
+}
 
 private fun logFraction(nm: Double): Float {
     val clamped = log10(nm.coerceIn(0.001, 99999.0))

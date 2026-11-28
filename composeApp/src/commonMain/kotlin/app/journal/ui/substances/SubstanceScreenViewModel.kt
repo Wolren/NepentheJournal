@@ -5,11 +5,13 @@ import app.journal.model.Substance
 import app.journal.model.SubstancePopularity
 import app.journal.model.SubstanceSearch
 import app.journal.model.SubstanceTaxonomy
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -77,7 +79,10 @@ class SubstanceScreenViewModel(
         return computed
     }
 
-    private val annotatedSubstances: Flow<List<AnnotatedSubstance>> = realSubstances.map { list -> annotated(list) }
+    private val annotatedSubstances: Flow<List<AnnotatedSubstance>> = realSubstances
+        .map { list -> annotated(list) }
+        // 1675 substances through the taxonomy is the heaviest pass in this screen; keep it off the UI thread.
+        .flowOn(Dispatchers.Default)
 
     /**
      * Level one: broad categories present in the data, in taxonomy order,
@@ -93,7 +98,7 @@ class SubstanceScreenViewModel(
         SubstanceTaxonomy.broads.mapNotNull { broad ->
             counts[broad.id]?.let { BroadOption(broad.id, broad.label, it) }
         }
-    }
+    }.flowOn(Dispatchers.Default)
 
     val activeBroad = MutableStateFlow<String?>(null)
 
@@ -110,7 +115,7 @@ class SubstanceScreenViewModel(
                 .groupingBy { it }.eachCount()
                 .map { (label, count) -> SpecificOption(label, count) }
                 .sortedByDescending { it.count }
-        }
+        }.flowOn(Dispatchers.Default)
 
     val activeSpecifics = MutableStateFlow<Set<String>>(emptySet())
 
@@ -137,8 +142,7 @@ class SubstanceScreenViewModel(
         }
 
         if (q.isNotBlank()) {
-            // Ranked, not merely filtered: an exact name must beat the analogs
-            // that contain the same letters (LSD before 1B-LSD, 1P-LSD).
+            // Ranked so an exact name beats the analogs that share its letters (LSD before 1B-LSD).
             val lq = q.trim().lowercase()
             result = result
                 .mapNotNull { item ->
@@ -158,7 +162,7 @@ class SubstanceScreenViewModel(
         }
 
         result.map { it.substance }
-    }
+    }.flowOn(Dispatchers.Default)
 
     fun selectBroad(id: String?) {
         if (activeBroad.value != id) {

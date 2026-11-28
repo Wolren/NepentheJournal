@@ -57,6 +57,8 @@ fun SubstanceScreen(
     val isDark = themeManager.isDarkTheme()
     val doses by repo.doses.collectAsState()
     val substanceDoseStats = remember(results, doses) { viewModel.substanceDoseStats }
+    // One clock read per data change: a per-item read made every scroll frame re-derive "3d ago".
+    val nowMs = remember(doses) { currentTimeMillis() }
 
     val query by viewModel.query.collectAsState()
     val activeBroad by viewModel.activeBroad.collectAsState()
@@ -395,13 +397,17 @@ fun SubstanceScreen(
                 LazyColumn(
                     state = scrollState,
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    itemsIndexed(results, key = { _, s -> s.id }) { _, substance ->
+                    itemsIndexed(
+                        items = results,
+                        key = { _, substance -> substance.id },
+                        contentType = { _, _ -> "substance" },
+                    ) { _, substance ->
                         AnimatedListItem {
                         val stats = substanceDoseStats[substance.id]
                         val sessionCount = stats?.first ?: 0
                         val lastUsed = stats?.second
                         val lastUsedDaysAgo = lastUsed?.let {
-                            ((currentTimeMillis() - it) / 86400000L).toInt()
+                            ((nowMs - it) / 86400000L).toInt()
                         }
                         SubstanceCard(
                             substance = substance,
@@ -444,18 +450,28 @@ private fun SubstanceCard(
     sessionCount: Int = 0,
     lastUsedDaysAgo: Int? = null
 ) {
-    val color = app.journal.ui.theme.AdaptiveColors.colorFor(substance.name)
-    val nameStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-    val aliasStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Per-row constants: the colour, the border and every type style survive a recomposition.
+    val typography = MaterialTheme.typography
+    val aliasColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val accent = MaterialTheme.colorScheme.primary
+    val barColor = remember(substance.name, isDark) {
+        AdaptiveColors.colorFor(substance.name).getComposeColor(isDark).copy(alpha = 0.85f)
+    }
+    val nameStyle = remember(typography) { typography.titleMedium.copy(fontWeight = FontWeight.SemiBold) }
+    val aliasStyle = remember(typography, aliasColor) { typography.bodySmall.copy(color = aliasColor) }
+    val countStyle = remember(typography, accent) { typography.labelSmall.copy(color = accent) }
+    val usedStyle = remember(typography, aliasColor) { typography.labelSmall.copy(color = aliasColor) }
     val aliasText = remember(substance.aliases) { substance.aliases.joinToString(", ") }
-    val barColor = remember(color, isDark) { color.getComposeColor(isDark).copy(alpha = 0.85f) }
+    val countText = remember(sessionCount) { "$sessionCount session${if (sessionCount != 1) "s" else ""}" }
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
+    val cardBorder = remember(outlineVariant) { BorderStroke(1.dp, outlineVariant.copy(alpha = 0.08f)) }
 
     HoverCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
         useAnimations = isDesktopPlatform(),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.08f)),
+        border = cardBorder,
     ) {
         Row(modifier = Modifier.padding(14.dp).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically) {
@@ -484,12 +500,7 @@ private fun SubstanceCard(
                     Spacer(Modifier.height(4.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (sessionCount > 0) {
-                            SelectableText(
-                                text = "$sessionCount session${if (sessionCount != 1) "s" else ""}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            )
+                            SelectableText(text = countText, style = countStyle)
                         }
                         if (lastUsedDaysAgo != null) {
                             SelectableText(
@@ -500,9 +511,7 @@ private fun SubstanceCard(
                                     lastUsedDaysAgo < 30 -> "${lastUsedDaysAgo / 7}w ago"
                                     else -> "${lastUsedDaysAgo / 30}mo ago"
                                 },
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                style = usedStyle
                             )
                         }
                     }

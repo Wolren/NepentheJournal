@@ -3,6 +3,7 @@ package app.journal.ui.dashboard
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
@@ -58,7 +59,10 @@ class DashboardToleranceCardTest {
             }
         }
         onNodeWithTag("dashboard-list").performScrollToNode(hasText("Tolerance Overview"))
-        onNodeWithText("HIGH").assertExists("2 mg of LSD one hour ago must read HIGH")
+        // The model runs off the composition, so the card lands a dispatcher round trip later.
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodesWithText("HIGH").fetchSemanticsNodes().isNotEmpty()
+        }
         onNodeWithText("MED").assertDoesNotExist()
     }
 
@@ -71,7 +75,9 @@ class DashboardToleranceCardTest {
             }
         }
         onNodeWithTag("dashboard-list").performScrollToNode(hasText("Tolerance Overview"))
-        onNodeWithText("LOW").assertExists("100 µg one hour in is LOW")
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodesWithText("LOW").fetchSemanticsNodes().isNotEmpty()
+        }
         onNodeWithText("MED").assertDoesNotExist()
     }
 }

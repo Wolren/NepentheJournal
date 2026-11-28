@@ -32,6 +32,17 @@ Nepenthe Journal is free software under GPL-3.0-or-later.
 - Settings squeezed the fourth source chip and the "Action" chart chip until
   their labels stacked one letter per line. Both rows wrap whole chips now.
 
+### Changed
+
+- The substance library builds its categories, filters and ranking off the UI
+  thread. The taxonomy pass over the 717 browsable substances measured 29 ms cold
+  and 6 ms warm on a desktop JVM, which is the 100-400 ms freeze a phone shows
+  when the tab opens. Cards also stop reading the clock and rebuilding text
+  styles on every scroll frame.
+- The dashboard tolerance pass and the companion tolerance pass run off the
+  composition, and the regexes in the substance detail cards compile once
+  instead of per effect, per receptor row and per tolerance line.
+
 ## [0.3.0] - 2026-11-23
 
 The first stable release. Every packaged build now carries the reference

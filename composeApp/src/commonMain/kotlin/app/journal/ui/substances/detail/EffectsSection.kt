@@ -14,6 +14,9 @@ import app.journal.data.IJournalRepository
 import app.journal.model.Substance
 import app.journal.ui.components.AppCard
 
+/** Compiled once: a fresh Regex per effect per recomposition cost more than the filter. */
+private val EffectNumberSuffix = Regex(".+effect ?\\\\d+", RegexOption.IGNORE_CASE)
+
 @Composable
 internal fun EffectsSection(
     repo: IJournalRepository,
@@ -34,9 +37,9 @@ internal fun EffectsSection(
             }
     }
 
-    val flatEffects = substance.effects.filterNot {
-        it.matches(Regex(".+effect ?\\\\d+", RegexOption.IGNORE_CASE))
-    }.sorted()
+    val flatEffects = remember(substance.effects) {
+        substance.effects.filterNot { it.matches(EffectNumberSuffix) }.sorted()
+    }
 
     val hasCategorized = categorized.isNotEmpty()
     val hasFlat = flatEffects.isNotEmpty()

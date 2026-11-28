@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.journal.data.IJournalRepository
 import app.journal.data.ToleranceCalculator
+import app.journal.data.ToleranceInfo
 import app.journal.ui.LocalJournalRepository
 import app.journal.model.*
 import app.journal.ui.charts.ChartTheme
@@ -27,6 +28,8 @@ import app.journal.ui.components.*
 import app.journal.ui.theme.chartSeriesColors
 import app.journal.ui.substances.detail.SectionCard
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -75,9 +78,11 @@ fun SubstanceCompanionScreen(
             .mapValues { (_, ds) -> ds.sumOf { it.amount } }
     }
 
-    val toleranceInfo = remember(substanceId, toleranceVersion) {
-        calculator.calculate()
-            .find { it.substanceId == substanceId }
+    // Off the composition: the calculator walks every dose, and this screen shows one substance.
+    val toleranceInfo by produceState<ToleranceInfo?>(initialValue = null, substanceId, toleranceVersion) {
+        value = withContext(Dispatchers.Default) {
+            calculator.calculate().find { it.substanceId == substanceId }
+        }
     }
 
     ScreenScaffold(
@@ -252,7 +257,8 @@ fun SubstanceCompanionScreen(
             }
         }
 
-        if (toleranceInfo != null) {
+        val info = toleranceInfo
+        if (info != null) {
             item {
                 AppCard(modifier = Modifier.fillMaxWidth()) {
                     Column {
@@ -269,15 +275,15 @@ fun SubstanceCompanionScreen(
                         ) {
                             ToleranceStat(
                                 label = "Level",
-                                value = toleranceInfo.level.name
+                                value = info.level.name
                             )
                             ToleranceStat(
                                 label = "Since last dose",
-                                value = "${(toleranceInfo.daysSinceLastDose * 10).roundToInt() / 10.0} days"
+                                value = "${(info.daysSinceLastDose * 10).roundToInt() / 10.0} days"
                             )
                             ToleranceStat(
                                 label = "Doses last 30d",
-                                value = toleranceInfo.totalDosesLast30Days.toString()
+                                value = info.totalDosesLast30Days.toString()
                             )
                         }
                     }

@@ -17,9 +17,13 @@ import app.journal.ui.charts.buildToleranceRows
 import app.journal.ui.charts.toleranceLevelColor
 import app.journal.util.currentTimeMillis
 
+/** Compiled once: this runs per cross-tolerance line on every pass of the section. */
+private val WikiLinkWithPipe = Regex("""\[\[([^|\]]+)\|([^\]]+)\]\]""")
+private val WikiLink = Regex("""\[\[([^\]]+)\]\]""")
+
 internal fun cleanWikiMarkup(text: String): String {
-    return text.replace(Regex("""\[\[([^|\]]+)\|([^\]]+)\]\]""")) { it.groupValues[2] }
-        .replace(Regex("""\[\[([^\]]+)\]\]""")) { it.groupValues[1] }
+    return text.replace(WikiLinkWithPipe) { it.groupValues[2] }
+        .replace(WikiLink) { it.groupValues[1] }
 }
 
 /**
