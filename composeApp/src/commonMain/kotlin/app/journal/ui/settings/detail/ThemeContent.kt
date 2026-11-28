@@ -209,13 +209,14 @@ internal fun ThemeContent(
                     )
                 }
                 Spacer(Modifier.height(8.dp)); HorizontalDivider(); Spacer(Modifier.height(8.dp))
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Receptor chart", style = MaterialTheme.typography.bodyMedium)
+                LabeledOptionsRow(
+                    label = "Receptor chart",
+                    labelStyle = MaterialTheme.typography.bodyMedium,
+                    alignOptionsToEnd = true,
+                ) {
                     PharmacologyChartChips(
                         selected = editPharmacologyChart,
                         onSelect = { onPharmacologyChartChange(it); applyTheme() },
-                        modifier = Modifier.weight(1f, fill = false),
                     )
                 }
                 Spacer(Modifier.height(8.dp)); HorizontalDivider(); Spacer(Modifier.height(8.dp))
@@ -359,13 +360,15 @@ internal fun ThemeContent(
                     }
                     if (!editBgImage.isNullOrBlank()) {
                         Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Shading: ", style = MaterialTheme.typography.bodySmall)
-                            BackdropGradient.entries.forEach { shade ->
-                                FilterChip(selected = editBackdropGradient == shade,
-                                    onClick = { onBackdropGradientChange(shade); applyTheme() },
-                                    label = { Text(shade.label(), style = MaterialTheme.typography.labelSmall) },
-                                    modifier = Modifier.padding(end = 4.dp))
+                        LabeledOptionsRow(label = "Shading:") {
+                            WrapChips {
+                                BackdropGradient.entries.forEach { shade ->
+                                    OptionChip(
+                                        text = shade.label(),
+                                        selected = editBackdropGradient == shade,
+                                        onClick = { onBackdropGradientChange(shade); applyTheme() },
+                                    )
+                                }
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -377,19 +380,40 @@ internal fun ThemeContent(
                     }
                     Spacer(Modifier.height(12.dp))
                     Text("Cards & shapes", style = MaterialTheme.typography.labelLarge); Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Style: ", style = MaterialTheme.typography.bodySmall)
-                        CardStyle.entries.forEach { style -> FilterChip(selected = editCardStyle == style, onClick = { onCardStyleChange(style); applyTheme() }, label = { Text(style.name.lowercase(), style = MaterialTheme.typography.labelSmall) }, modifier = Modifier.padding(end = 4.dp)) }
+                    LabeledOptionsRow(label = "Style:") {
+                        WrapChips {
+                            CardStyle.entries.forEach { style ->
+                                OptionChip(
+                                    text = style.name.lowercase(),
+                                    selected = editCardStyle == style,
+                                    onClick = { onCardStyleChange(style); applyTheme() },
+                                )
+                            }
+                        }
                     }
                     Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Corners: ", style = MaterialTheme.typography.bodySmall)
-                        CornerRadius.entries.forEach { radius -> FilterChip(selected = editCornerRadius == radius, onClick = { onCornerRadiusChange(radius); applyTheme() }, label = { Text(radius.name.lowercase(), style = MaterialTheme.typography.labelSmall) }, modifier = Modifier.padding(end = 4.dp)) }
+                    LabeledOptionsRow(label = "Corners:") {
+                        WrapChips {
+                            CornerRadius.entries.forEach { radius ->
+                                OptionChip(
+                                    text = radius.name.lowercase(),
+                                    selected = editCornerRadius == radius,
+                                    onClick = { onCornerRadiusChange(radius); applyTheme() },
+                                )
+                            }
+                        }
                     }
                     Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Density: ", style = MaterialTheme.typography.bodySmall)
-                        Density.entries.forEach { density -> FilterChip(selected = editDensity == density, onClick = { onDensityChange(density); applyTheme() }, label = { Text(density.name.lowercase(), style = MaterialTheme.typography.labelSmall) }, modifier = Modifier.padding(end = 4.dp)) }
+                    LabeledOptionsRow(label = "Density:") {
+                        WrapChips {
+                            Density.entries.forEach { density ->
+                                OptionChip(
+                                    text = density.name.lowercase(),
+                                    selected = editDensity == density,
+                                    onClick = { onDensityChange(density); applyTheme() },
+                                )
+                            }
+                        }
                     }
                     Spacer(Modifier.height(4.dp))
                     if (isDesktopPlatform()) {
@@ -422,13 +446,15 @@ internal fun ThemeContent(
                     }
                     Spacer(Modifier.height(12.dp))
                     Text("Typography", style = MaterialTheme.typography.labelLarge); Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Font: ", style = MaterialTheme.typography.bodySmall)
-                        AppFontFamily.entries.forEach { family ->
-                            FilterChip(selected = editFontFamily == family,
-                                onClick = { onFontFamilyChange(family); applyTheme() },
-                                label = { Text(family.name.lowercase(), style = MaterialTheme.typography.labelSmall) },
-                                modifier = Modifier.padding(end = 4.dp))
+                    LabeledOptionsRow(label = "Font:") {
+                        WrapChips {
+                            AppFontFamily.entries.forEach { family ->
+                                OptionChip(
+                                    text = family.name.lowercase(),
+                                    selected = editFontFamily == family,
+                                    onClick = { onFontFamilyChange(family); applyTheme() },
+                                )
+                            }
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -439,13 +465,12 @@ internal fun ThemeContent(
                     }
                     Spacer(Modifier.height(12.dp))
                     Text("Substance accents", style = MaterialTheme.typography.labelLarge); Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    WrapChips(modifier = Modifier.fillMaxWidth()) {
                         SubstanceAccentMode.entries.forEach { mode ->
-                            FilterChip(
+                            OptionChip(
+                                text = mode.name.lowercase(),
                                 selected = editSubstanceAccentMode == mode,
                                 onClick = { onSubstanceAccentModeChange(mode); applyTheme() },
-                                label = { Text(mode.name.lowercase(), style = MaterialTheme.typography.labelSmall) },
-                                modifier = Modifier.padding(end = 4.dp)
                             )
                         }
                     }

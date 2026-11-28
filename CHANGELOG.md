@@ -35,6 +35,10 @@ Nepenthe Journal is free software under GPL-3.0-or-later.
   hours, and a 2 mg dose reads HIGH an hour in while 100 µg stays LOW.
 - Settings squeezed the fourth source chip and the "Action" chart chip until
   their labels stacked one letter per line. Both rows wrap whole chips now.
+- A narrow settings pane crushed the option chips until "Vignette" read
+  "Vi g n et te" and "spacious" read "spaci ous". Every label-and-chips row now
+  keeps the options whole and drops them to their own line when the two do not
+  fit, so the row grows a line instead of breaking a label.
 
 ### Changed
 
