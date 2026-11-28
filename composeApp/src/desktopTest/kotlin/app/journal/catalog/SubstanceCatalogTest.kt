@@ -3,6 +3,7 @@ package app.journal.catalog
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -70,6 +71,31 @@ class SubstanceCatalogTest {
             lsd.crossTolerances.any { it.startsWith("Zero tolerance:") },
             "the recovery time must survive the mapping too",
         )
+    }
+
+    @Test
+    fun startupPayloadsCarryOnlyTheListBlocks() {
+        if (!available) return
+        val core = CatalogSource.loadSubstances(withPayload = false)
+        val lsd = assertNotNull(
+            CatalogSource.loadStartupPayloads(core).firstOrNull { it.id == "cid:5761" },
+            "LSD must come back from the startup payload pass",
+        )
+        assertNotNull(lsd.chemicalProperties?.molecularFormula, "search reads the formula")
+        assertTrue(!lsd.iupharData?.interactions.isNullOrEmpty(), "taxonomy reads the IUPHAR interactions")
+        assertNull(lsd.pdspData, "the heavy blocks wait for the detail screen")
+        assertNull(lsd.bindingdbData)
+        assertNull(lsd.wikipediaData)
+    }
+
+    @Test
+    fun theDetailPayloadIsDecodableForOneSubstance() {
+        if (!available) return
+        val core = CatalogSource.loadSubstances(withPayload = false).first { it.id == "cid:5761" }
+        val merged = core.withPharmacology(CatalogSource.pharmacologyFor("cid:5761"))
+        assertTrue((merged.pdspData?.records?.size ?: 0) > 0, "LSD carries PDSP records in the full payload")
+        assertTrue((merged.chemblData?.bioactivities?.size ?: 0) > 0, "and ChEMBL bioactivities")
+        assertNull(CatalogSource.pharmacologyFor("cid:does-not-exist"), "an unknown id decodes nothing")
     }
 
     @Test

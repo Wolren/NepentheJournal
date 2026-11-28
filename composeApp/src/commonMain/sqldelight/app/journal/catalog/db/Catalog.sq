@@ -168,6 +168,9 @@ FROM substance ORDER BY id;
 selectAllPayloads:
 SELECT id, payload_json FROM substance ORDER BY id;
 
+selectPayloadById:
+SELECT payload_json FROM substance WHERE id = ?;
+
 selectAllAliases:
 SELECT substance_id, alias FROM substance_alias ORDER BY substance_id, alias;
 

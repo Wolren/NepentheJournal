@@ -50,6 +50,14 @@ Nepenthe Journal is free software under GPL-3.0-or-later.
 - The dashboard tolerance pass and the companion tolerance pass run off the
   composition, and the regexes in the substance detail cards compile once
   instead of per effect, per receptor row and per tolerance line.
+- Pharmacology payloads are split. Startup keeps the two blocks that search and
+  the taxonomy read, the molecular formula and the IUPHAR targets; the other four
+  decode when a substance's detail screen opens. On the shipped catalog the
+  startup pass falls from 494 ms and 19 MB retained to 83 ms and 1 MB, and one
+  detail decode takes under a millisecond.
+- A session card keeps its dose-strip shapes and colours across recompositions
+  instead of rebuilding them per dose per frame, and the adaptive colour cache
+  is guarded by the project lock where the 2026 audit found it unsynchronised.
 
 ## [0.3.0] - 2026-11-23
 

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import app.journal.catalog.CatalogSource
+import app.journal.catalog.withPharmacology
 import app.journal.data.IJournalRepository
 import app.journal.ui.LocalJournalRepository
 import app.journal.data.DoseWikiLookup
@@ -84,6 +85,14 @@ fun SubstanceDetailScreen(
         NotFoundBox("Substance not found", onBack = onBack)
         return
     }
+
+    // The four heavy pharmacology blocks decode for this one substance when the screen opens.
+    var pharmacology by remember(substanceId) { mutableStateOf<Substance?>(null) }
+    LaunchedEffect(substanceId, substance) {
+        val blocks = withContext(Dispatchers.Default) { CatalogSource.pharmacologyFor(substanceId) }
+        pharmacology = substance.withPharmacology(blocks)
+    }
+    val detailed = pharmacology ?: substance
 
     val relatedInteractions = remember(substanceId, allInteractions) {
         allInteractions.filter {
@@ -289,7 +298,7 @@ fun SubstanceDetailScreen(
             item { DurationTimelineSection(profile = substance.durationProfile, doseWikiDuration = doseWikiDuration) }
         }
 
-        item { PharmacologySection(substance = substance) }
+        item { PharmacologySection(substance = detailed) }
 
         if (substance.routesOfAdministration.isNotEmpty()) {
             item {

@@ -68,6 +68,14 @@ object CatalogSource {
 
     fun loadInteractions(): List<Interaction> = CatalogMapper.loadInteractions(currentTimeMillis())
 
+    /** Formula and IUPHAR interactions for the list surfaces; the rest decodes on demand. */
+    fun loadStartupPayloads(current: List<Substance>): List<Substance> =
+        runCatching { CatalogMapper.loadStartupPayloads(current) }.getOrDefault(emptyList())
+
+    /** Six-block pharmacology for one substance, decoded when its detail screen opens. */
+    internal fun pharmacologyFor(id: String): CatalogMapper.PharmacologyBlocks? =
+        runCatching { CatalogMapper.pharmacologyFor(id) }.getOrNull()
+
     /** Field name to the sources that supplied it, empty for user-created rows. */
     fun provenanceFor(substanceId: String): Map<String, List<String>> = runCatching {
         SubstanceCatalog.database.catalogQueries.selectFieldSources(substanceId) { field, source ->
@@ -123,4 +131,17 @@ object CatalogSource {
         DoseWikiStage(min = min, max = max, unit = unit)
 
     private const val SOURCE_VERSION = "catalog"
+}
+
+/** Merges the on-demand blocks over the startup subset; a missing block keeps what is loaded. */
+internal fun Substance.withPharmacology(blocks: CatalogMapper.PharmacologyBlocks?): Substance {
+    if (blocks == null) return this
+    return copy(
+        chemicalProperties = blocks.chemicalProperties ?: chemicalProperties,
+        chemblData = blocks.chemblData ?: chemblData,
+        iupharData = blocks.iupharData ?: iupharData,
+        pdspData = blocks.pdspData ?: pdspData,
+        bindingdbData = blocks.bindingdbData ?: bindingdbData,
+        wikipediaData = blocks.wikipediaData ?: wikipediaData,
+    )
 }

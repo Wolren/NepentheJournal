@@ -2,6 +2,7 @@ package app.journal.ui.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import app.journal.util.PlatformLock
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -23,7 +24,9 @@ data class SubstanceColor(
 
 object AdaptiveColors {
 
+    // Compose recomposes on one thread per window, and the desktop shell can open more than one.
     private val colorCache = mutableMapOf<String, SubstanceColor>()
+    private val cacheLock = PlatformLock()
 
     fun colorFor(name: String): SubstanceColor {
         val config = ThemeManager.instance.config.value
@@ -34,18 +37,19 @@ object AdaptiveColors {
                 "theme:${config.primaryColor}:${config.secondaryColor}:${config.tertiaryColor}:${name.lowercase()}"
             SubstanceAccentMode.MONO -> "mono:${name.lowercase()}"
         }
-        return colorCache.getOrPut(key) {
-            when (mode) {
-                SubstanceAccentMode.ADAPTIVE -> adaptiveColor(name)
-                SubstanceAccentMode.THEME -> {
-                    val palette = listOf(config.primary, config.secondary, config.tertiary, config.error)
-                    val index = (name.hashCode() % palette.size + palette.size) % palette.size
-                    val color = palette[index]
-                    SubstanceColor(color, color)
-                }
-                SubstanceAccentMode.MONO -> SubstanceColor(Color(0xFF5F6B66), Color(0xFFA8B3AE))
+        cacheLock.withLock { colorCache[key] }?.let { return it }
+        val computed = when (mode) {
+            SubstanceAccentMode.ADAPTIVE -> adaptiveColor(name)
+            SubstanceAccentMode.THEME -> {
+                val palette = listOf(config.primary, config.secondary, config.tertiary, config.error)
+                val index = (name.hashCode() % palette.size + palette.size) % palette.size
+                val color = palette[index]
+                SubstanceColor(color, color)
             }
+            SubstanceAccentMode.MONO -> SubstanceColor(Color(0xFF5F6B66), Color(0xFFA8B3AE))
         }
+        // The value depends only on the key, so a racing writer storing the same colour is harmless.
+        return cacheLock.withLock { colorCache.getOrPut(key) { computed } }
     }
 
     private fun adaptiveColor(name: String): SubstanceColor {

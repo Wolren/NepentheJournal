@@ -36,6 +36,11 @@ import app.journal.util.formatRelativeTime
 import app.journal.util.isDesktopPlatform
 import kotlinx.coroutines.delay
 
+/** Strip caps, built once: a shape per dose per recomposition is pure churn. */
+private val StripStartShape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)
+private val StripEndShape = RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)
+private val StripMiddleShape = RoundedCornerShape(3.dp)
+
 @Composable
 fun SessionCard(
     session: Session,
@@ -196,27 +201,33 @@ fun SessionCard(
                     val totalAmount = doses.sumOf { it.amount }
                     if (totalAmount > 0) {
                         Spacer(Modifier.height(6.dp))
+                        // The strip is recoloured on every recomposition otherwise; a session's doses rarely change.
+                        val stripColors = remember(doses, substanceNameMap, isDark) {
+                            doses.map { dose ->
+                                substanceNameMap[dose.substanceId]
+                                    ?.let { AdaptiveColors.colorFor(it).getComposeColor(isDark).copy(alpha = 0.85f) }
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth().height(4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
                             doses.forEachIndexed { i, dose ->
-                                val subName = substanceNameMap[dose.substanceId]
                                 val fraction = (dose.amount / totalAmount).toFloat()
                                 if (fraction > 0.01f) {
-                                    val color = if (subName != null)
-                                        AdaptiveColors.colorFor(subName).getComposeColor(isDark)
-                                    else MaterialTheme.colorScheme.primary
-                                    val barShape = if (i == 0) RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)
-                                                else if (i == doses.lastIndex) RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)
-                                                else RoundedCornerShape(3.dp)
+                                    val color = stripColors[i] ?: MaterialTheme.colorScheme.primary
+                                    val barShape = when (i) {
+                                        0 -> StripStartShape
+                                        doses.lastIndex -> StripEndShape
+                                        else -> StripMiddleShape
+                                    }
                                     Box(
                                         modifier = Modifier
                                             .fillMaxHeight()
                                             .weight(fraction.coerceAtLeast(0.02f))
                                             .clip(barShape)
-                                            .background(color.copy(alpha = 0.85f))
+                                            .background(color)
                                     )
                                 }
                             }

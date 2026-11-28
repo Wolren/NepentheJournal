@@ -23,7 +23,8 @@ internal object CatalogMapper {
 
     /**
      * @param withPayload false skips the payload column entirely: the rows come back with
-     * null pharmacology blocks, which [loadPayloadUpdates] fills in after the gate opens.
+     * null pharmacology blocks, which [loadStartupPayloads] fills in after the gate opens
+     * and [pharmacologyFor] completes per detail screen.
      */
     fun loadSubstances(now: Long, sourceVersion: String, withPayload: Boolean = true): List<Substance> {
         val queries = SubstanceCatalog.database.catalogQueries
@@ -68,7 +69,7 @@ internal object CatalogMapper {
             val substanceDoses = doses[raw.id].orEmpty()
             val substanceDurations = durations[raw.id].orEmpty()
             val substanceIdentifiers = identifiers[raw.id].orEmpty().toMap()
-            val payload = decodePayload(raw.payload)
+            val payload = decodePharmacology(raw.payload)
             Substance(
                 id = raw.id,
                 oldId = raw.oldId,
@@ -109,10 +110,12 @@ internal object CatalogMapper {
     }
 
     /**
-     * Fills the pharmacology blocks that [loadSubstances] skipped. Reference rows only:
-     * a user-edited substance keeps what the user wrote.
+     * Fills the two blocks the browse surfaces read, for reference rows only: search
+     * needs the formula, and the taxonomy reads the IUPHAR interactions for the KOR
+     * class. The other four blocks cost 18 MB more when held for every row; they decode
+     * per detail screen in [pharmacologyFor].
      */
-    fun loadPayloadUpdates(current: List<Substance>): List<Substance> {
+    fun loadStartupPayloads(current: List<Substance>): List<Substance> {
         val byId = current.associateBy { it.id }
         if (byId.isEmpty()) return emptyList()
         val rows = SubstanceCatalog.database.catalogQueries.selectAllPayloads { id, payload ->
@@ -122,17 +125,38 @@ internal object CatalogMapper {
         for ((id, raw) in rows) {
             val substance = byId[id] ?: continue
             if (substance.deviceOrigin != "system") continue
-            val payload = decodePayload(raw) ?: continue
-            updates += substance.copy(
-                chemicalProperties = payload.chemicalProperties,
-                chemblData = payload.chemblData,
-                iupharData = payload.iupharData,
-                pdspData = payload.pdspData,
-                bindingdbData = payload.bindingdbData,
-                wikipediaData = payload.wikipediaData,
-            )
+            val payload = decodeStartupPayload(raw) ?: continue
+            val chemicalProperties = payload.chemicalProperties ?: substance.chemicalProperties
+            val iupharData = payload.iupharData ?: substance.iupharData
+            if (chemicalProperties === substance.chemicalProperties && iupharData === substance.iupharData) continue
+            updates += substance.copy(chemicalProperties = chemicalProperties, iupharData = iupharData)
         }
         return updates
+    }
+
+    /** Six-block payload for one substance, decoded when its detail screen opens. */
+    @Serializable
+    internal data class PharmacologyBlocks(
+        val chemicalProperties: ChemicalProperties? = null,
+        val chemblData: ChemblData? = null,
+        val iupharData: IupharData? = null,
+        val pdspData: PdspData? = null,
+        val bindingdbData: BindingdbData? = null,
+        val wikipediaData: WikipediaData? = null,
+    )
+
+    /** Two blocks the list screen reads; the rest of the JSON is skipped on purpose. */
+    @Serializable
+    private data class StartupPayload(
+        val chemicalProperties: ChemicalProperties? = null,
+        val iupharData: IupharData? = null,
+    )
+
+    /** One row's full payload, or null when the catalog holds none. */
+    fun pharmacologyFor(id: String): PharmacologyBlocks? {
+        val raw = SubstanceCatalog.database.catalogQueries.selectPayloadById(id)
+            .executeAsOneOrNull()?.payload_json
+        return decodePharmacology(raw)
     }
 
     /** Reference effects keyed exactly as the old ingest keyed them, so ids stay stable. */
@@ -188,19 +212,16 @@ internal object CatalogMapper {
         val payload: String?,
     )
 
-    /**
-     * The substance payload as stored: pharmacology blocks keyed by field name. One
-     * typed pass decodes 9.6 MB of payload; the tree-then-decode path cost twice that.
-     */
-    @Serializable
-    private data class CatalogPayload(
-        val chemicalProperties: ChemicalProperties? = null,
-        val chemblData: ChemblData? = null,
-        val iupharData: IupharData? = null,
-        val pdspData: PdspData? = null,
-        val bindingdbData: BindingdbData? = null,
-        val wikipediaData: WikipediaData? = null,
-    )
+    /** One row's payload as stored: pharmacology blocks keyed by field name. */
+    private fun decodePharmacology(raw: String?): PharmacologyBlocks? {
+        if (raw.isNullOrBlank()) return null
+        return runCatching { AppJson.json.decodeFromString<PharmacologyBlocks>(raw) }.getOrNull()
+    }
+
+    private fun decodeStartupPayload(raw: String?): StartupPayload? {
+        if (raw.isNullOrBlank()) return null
+        return runCatching { AppJson.json.decodeFromString<StartupPayload>(raw) }.getOrNull()
+    }
 
     /** The primary route is oral when present, else the earliest route in the source file. */
     private fun primaryRoute(orders: List<Pair<String, Long>>): String? {
@@ -245,9 +266,4 @@ internal object CatalogMapper {
 
     private fun number(value: Double): String =
         if (value == kotlin.math.floor(value)) value.toLong().toString() else value.toString()
-
-    private fun decodePayload(raw: String?): CatalogPayload? {
-        if (raw.isNullOrBlank()) return null
-        return runCatching { AppJson.json.decodeFromString<CatalogPayload>(raw) }.getOrNull()
-    }
 }

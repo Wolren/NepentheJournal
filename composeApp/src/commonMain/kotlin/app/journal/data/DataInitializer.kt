@@ -310,21 +310,21 @@ object DataInitializer {
             logStartup(repo, startedAt, loadMs, libraryMs = currentTimeMillis() - buildStartedAt)
             _libraryReadyFlow.value = true
 
-            // The pharmacology blocks feed substance detail only; decoding them before the gate shut the lists for a second.
+            // Lists need formula and IUPHAR targets; the other four blocks cost 18 MB and decode per detail.
             if (payloadDeferred) {
                 runCatching {
                     // The window is still composing right after the gate; give it the CPU first.
                     delay(500)
                     phase("Decoding pharmacology")
                     val updates = withContext(Dispatchers.Default) {
-                        CatalogMapper.loadPayloadUpdates(repo.substances.value)
+                        CatalogMapper.loadStartupPayloads(repo.substances.value)
                     }
                     if (updates.isNotEmpty()) {
                         repo.applyBatch(substances = updates)
                         store.save(fullBackup = false)
                     }
                     StartupClock.mark("catalog payloads")
-                    Log.withTag("DataInit").i { "Decoded payload blocks for ${updates.size} substances" }
+                    Log.withTag("DataInit").i { "Decoded list payload blocks for ${updates.size} substances" }
                 }.onFailure { e ->
                     Log.withTag("DataInit").e(e) { "Payload decode failed; substance details stay bare" }
                 }
