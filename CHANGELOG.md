@@ -8,6 +8,12 @@ Nepenthe Journal is free software under GPL-3.0-or-later.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28
+
+Every dose surface opens in the unit the substance is dosed in, tolerance reads
+as receptor load instead of recency, and the list, chart and settings surfaces
+stop stalling. The scroll thumb keeps one length while a list moves.
+
 ### Added
 
 - The dose editor and the live quick-log dialog open in the unit the substance
@@ -282,7 +288,8 @@ suite, but ships through no store channel in this release.
 - Store pipelines: fastlane metadata for Android, an F-Droid source-reproducibility
   gate, and a dispatch-only Google Play internal track upload.
 
-[Unreleased]: https://github.com/Wolren/NepentheJournal/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Wolren/NepentheJournal/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Wolren/NepentheJournal/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Wolren/NepentheJournal/releases/tag/v0.3.0
 [0.2.0-alpha]: https://github.com/Wolren/NepentheJournal/releases/tag/v0.2.0-alpha
 [0.1.0-alpha]: https://github.com/Wolren/NepentheJournal/releases/tag/v0.1.0-alpha
