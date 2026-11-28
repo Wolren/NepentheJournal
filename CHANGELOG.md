@@ -29,6 +29,8 @@ Nepenthe Journal is free software under GPL-3.0-or-later.
 - A single LSD dose read MEDIUM the moment it was logged, whatever its size, and
   2 mg read the same as 100 µg. Tolerance now starts at zero, rises within
   hours, and a 2 mg dose reads HIGH an hour in while 100 µg stays LOW.
+- Settings squeezed the fourth source chip and the "Action" chart chip until
+  their labels stacked one letter per line. Both rows wrap whole chips now.
 
 ## [0.3.0] - 2026-11-23
 

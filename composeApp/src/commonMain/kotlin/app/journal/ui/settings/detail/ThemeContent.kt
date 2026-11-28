@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -210,23 +212,11 @@ internal fun ThemeContent(
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Receptor chart", style = MaterialTheme.typography.bodyMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(
-                            selected = editPharmacologyChart == PharmacologyChart.GROUPED,
-                            onClick = { onPharmacologyChartChange(PharmacologyChart.GROUPED); applyTheme() },
-                            label = { Text("Binding") },
-                        )
-                        FilterChip(
-                            selected = editPharmacologyChart == PharmacologyChart.BARS,
-                            onClick = { onPharmacologyChartChange(PharmacologyChart.BARS); applyTheme() },
-                            label = { Text("Potency") },
-                        )
-                        FilterChip(
-                            selected = editPharmacologyChart == PharmacologyChart.ACTION,
-                            onClick = { onPharmacologyChartChange(PharmacologyChart.ACTION); applyTheme() },
-                            label = { Text("Action") },
-                        )
-                    }
+                    PharmacologyChartChips(
+                        selected = editPharmacologyChart,
+                        onSelect = { onPharmacologyChartChange(it); applyTheme() },
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                 }
                 Spacer(Modifier.height(8.dp)); HorizontalDivider(); Spacer(Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -235,21 +225,16 @@ internal fun ThemeContent(
                     Text("tap to promote", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    editSourcePriority.forEachIndexed { index, source ->
-                        FilterChip(
-                            selected = index == 0,
-                            onClick = {
-                                onSourcePriorityChange(
-                                    listOf(source) + editSourcePriority.filter { it != source },
-                                )
-                                applyTheme()
-                            },
-                            label = { Text("${index + 1} $source", style = MaterialTheme.typography.labelSmall) },
+                SourcePriorityChips(
+                    order = editSourcePriority,
+                    onPromote = { source ->
+                        onSourcePriorityChange(
+                            listOf(source) + editSourcePriority.filter { it != source },
                         )
-                    }
-                }
+                        applyTheme()
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                )
                 Text(
                     "The sheet under a receptor lists every source in this order.",
                     style = MaterialTheme.typography.labelSmall,
@@ -555,6 +540,70 @@ private fun BackdropGradient.label(): String = when (this) {
     BackdropGradient.BOTTOM -> "Bottom"
     BackdropGradient.VIGNETTE -> "Vignette"
 }
+
+/**
+ * Receptor chart chips. A FlowRow, so a narrow pane drops "Action" to a second
+ * line; a plain Row squeezes that chip until its label stacks one letter per line.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PharmacologyChartChips(
+    selected: PharmacologyChart,
+    onSelect: (PharmacologyChart) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val options = listOf(
+        "Binding" to PharmacologyChart.GROUPED,
+        "Potency" to PharmacologyChart.BARS,
+        "Action" to PharmacologyChart.ACTION,
+    )
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEach { (label, chart) ->
+            FilterChip(
+                selected = selected == chart,
+                onClick = { onSelect(chart) },
+                label = { Text(label, maxLines = 1, softWrap = false) },
+                modifier = Modifier.testTag("pharma-chart-${label.lowercase()}"),
+            )
+        }
+    }
+}
+
+/** Source priority chips: one chip per source, ranked, never wider than the pane. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SourcePriorityChips(
+    order: List<String>,
+    onPromote: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        order.forEachIndexed { index, source ->
+            FilterChip(
+                selected = index == 0,
+                onClick = { onPromote(source) },
+                label = {
+                    Text(
+                        "${index + 1} $source",
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                },
+                modifier = Modifier.testTag("pharma-source-$source"),
+            )
+        }
+    }
+}
+
 /** Extensions the image picker offers for a backdrop file. */
 private val ImageExtensions = listOf("png", "jpg", "jpeg", "webp", "bmp", "gif")
 /** One contrast finding with an optional one-click repair. */
