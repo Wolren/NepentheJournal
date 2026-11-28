@@ -79,32 +79,16 @@ fun pkEffectSamples(
 }
 
 /** Doses arrive in µg, mg or g; the reference is always mg. */
-internal fun doseAmountMg(amount: Double, unit: String): Double? {
-    if (amount <= 0.0) return null
-    return when (unit.trim().lowercase()) {
-        "ug", "µg", "μg", "mcg" -> amount / 1000.0
-        "mg", "milligram", "milligrams" -> amount
-        "g", "gram", "grams" -> amount * 1000.0
-        else -> null
-    }
-}
+internal fun doseAmountMg(amount: Double, unit: String): Double? =
+    app.journal.util.doseAmountMg(amount, unit)
 
-/** Midpoint of the moderate band in mg, or the largest dose when the band is absent. */
+/** Midpoint of the typical band in mg, or the largest dose when the band is absent. */
 internal fun referenceDoseMg(substance: Substance, largestDoseMg: Double): Double? {
-    substance.dosageBands["common"]?.let { band -> bandMidpointMg(band)?.let { return it } }
-    substance.dosageBands["moderate"]?.let { band -> bandMidpointMg(band)?.let { return it } }
+    for (key in listOf("common", "moderate")) {
+        val band = substance.dosageBands[key] ?: continue
+        app.journal.util.doseBandMidpointMg(band)?.let { return it }
+    }
     return largestDoseMg.takeIf { it > 0.0 }
-}
-
-/** Parses "75-250 mg" or "10 µg" into a midpoint in mg. */
-internal fun bandMidpointMg(text: String): Double? {
-    val match = Regex("""(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*([a-zA-Zµμ]+)""").find(text)
-        ?: return null
-    val low = match.groupValues[1].toDoubleOrNull() ?: return null
-    val high = match.groupValues[2].toDoubleOrNull() ?: low
-    val unitMg = doseAmountMg(1.0, match.groupValues[3]) ?: return null
-    val midpoint = (low + high) / 2.0
-    return (midpoint * unitMg).takeIf { it > 0.0 }
 }
 
 /** End of the effect window in minutes: the total stage when present, else the phase sum. */

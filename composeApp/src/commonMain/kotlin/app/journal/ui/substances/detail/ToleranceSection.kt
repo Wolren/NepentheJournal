@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.journal.data.ToleranceLevel
 import app.journal.model.Dose
+import app.journal.model.Substance
 import app.journal.ui.charts.ToleranceBarsChart
 import app.journal.ui.charts.buildToleranceRows
 import app.journal.ui.charts.toleranceLevelColor
@@ -29,12 +30,14 @@ internal fun cleanWikiMarkup(text: String): String {
  * own.
  */
 @Composable
-internal fun ToleranceTimelineSection(doses: List<Dose>) {
+internal fun ToleranceTimelineSection(doses: List<Dose>, substance: Substance) {
     val now = currentTimeMillis()
     val days = 90
     if (doses.isEmpty()) return
 
-    val rows = remember(doses, now) { buildToleranceRows(doses, now, emptyMap(), days = days) }
+    val rows = remember(doses, now, substance) {
+        buildToleranceRows(doses, now, mapOf(substance.id to substance), days = days)
+    }
 
     SectionCard(title = "Tolerance Timeline ($days days)") {
         if (rows.isEmpty()) {

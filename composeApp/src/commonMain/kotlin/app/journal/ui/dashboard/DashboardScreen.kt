@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -80,7 +81,7 @@ fun DashboardScreen(
         CenteredContent(maxWidth = 1100.dp) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).testTag("dashboard-list"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             state = scrollState
         ) {
@@ -197,7 +198,7 @@ fun DashboardScreen(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface)
-                            Text("based on last ingestions",
+                            Text("modelled from dose history",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f))
                         }
@@ -299,7 +300,7 @@ private fun ToleranceCard(info: ToleranceInfo) {
                 Text("Last: ${info.lastDoseAmount} ${info.lastDoseUnit} (${info.lastDoseRoute})",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(7.dp))
-                ToleranceMeter(info.level, levelColor)
+                ToleranceMeter(info.fraction, levelColor)
                 Spacer(Modifier.height(7.dp))
                 Text(timeSinceLabel(info.hoursSinceLastDose, info.daysSinceLastDose),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f))
@@ -309,26 +310,21 @@ private fun ToleranceCard(info: ToleranceInfo) {
 }
 
 /**
- * Slim level meter under the dose line: neutral track, level-colored fill sized
- * by magnitude (NONE -> empty, LOW -> ~1/3, MED -> ~2/3, HIGH -> full).
+ * Slim meter under the dose line: neutral track, level-colored fill sized by the
+ * modelled load, so two MEDIUM cards still differ when one is twice the other.
  */
 @Composable
-private fun ToleranceMeter(level: ToleranceLevel, color: Color) {
-    val fraction = when (level) {
-        ToleranceLevel.HIGH -> 1f
-        ToleranceLevel.MEDIUM -> 0.67f
-        ToleranceLevel.LOW -> 0.34f
-        ToleranceLevel.NONE -> 0f
-    }
+private fun ToleranceMeter(fraction: Double, color: Color) {
+    val fill = fraction.toFloat().coerceIn(0f, 1f)
     Box(
         Modifier.fillMaxWidth()
             .height(4.dp)
             .clip(RoundedCornerShape(2.dp))
             .background(ChartTheme.trackColor())
     ) {
-        if (fraction > 0f) {
+        if (fill > 0f) {
             Box(
-                Modifier.fillMaxWidth(fraction)
+                Modifier.fillMaxWidth(fill)
                     .height(4.dp)
                     .background(color.copy(alpha = 0.85f), RoundedCornerShape(2.dp))
             )

@@ -21,7 +21,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.journal.data.ToleranceLevel
-import app.journal.data.toleranceLevelFor
+import app.journal.data.toleranceLevelOf
+import app.journal.data.toleranceLoad
+import app.journal.data.toleranceLookbackMs
+import app.journal.data.toleranceProfileOf
 import app.journal.model.Dose
 import app.journal.model.Substance
 import app.journal.ui.components.toleranceMediumColor
@@ -49,13 +52,11 @@ internal data class ToleranceChartRow(
  * acquire each) and has no as-of bound, so replaying it per day would both
  * block and leak doses from after [hereMs]. Instead the doses are read once,
  * capped at [hereMs] so the future never leaks in, and the shared
- * [toleranceLevelFor] rule is reapplied at each day end - the same rule the
+ * [toleranceLoad] model is evaluated at each day end - the same model the
  * calculator uses, so the two can't disagree.
  *
- * The lookback is [days] + 30: the oldest day in the window still needs the
- * 30 days before it to count "doses in the last 30 days" for the HIGH branch.
- * Substances with no active tolerance in the window are omitted, which keeps
- * the chart to the rows that actually mean something.
+ * A substance missing from [substancesById], or one whose source claims no
+ * tolerance, contributes no row: there is no kinetics to draw.
  */
 internal fun buildToleranceRows(
     doses: List<Dose>,
@@ -66,36 +67,35 @@ internal fun buildToleranceRows(
     val dayMs = 86_400_000L
     val windowStart = hereMs - days * dayMs
 
-    val eligible = doses
-        .filter { it.timestamp > hereMs - (days + 30L) * dayMs && it.timestamp <= hereMs }
+    val rows = doses
+        .filter { it.timestamp <= hereMs }
         .groupBy { it.substanceId }
-        .mapValues { (_, group) -> group.map { it.timestamp }.sorted() }
-    if (eligible.isEmpty()) return emptyList()
+        .mapNotNull { (substanceId, substanceDoses) ->
+            val substance = substancesById[substanceId] ?: return@mapNotNull null
+            val profile = toleranceProfileOf(substance) ?: return@mapNotNull null
+            // One load pass per day end is enough: the model ignores later doses itself.
+            val history = substanceDoses.filter { it.timestamp > hereMs - toleranceLookbackMs(profile) }
 
-    val rows = eligible.mapNotNull { (substanceId, sortedTimestamps) ->
-        val segments = mutableListOf<ToleranceSegment>()
-        for (day in 0 until days) {
-            val dayEnd = min(windowStart + (day + 1L) * dayMs - 1, hereMs)
-            val lastDoseMs = sortedTimestamps.lastOrNull { it <= dayEnd } ?: continue
-            val daysSince = (dayEnd - lastDoseMs) / dayMs.toDouble()
-            val dosesLast30 = sortedTimestamps.count { dayEnd - it < 30L * dayMs }
-            val level = toleranceLevelFor(daysSince, dosesLast30)
-            if (level == ToleranceLevel.NONE) continue
+            val segments = mutableListOf<ToleranceSegment>()
+            for (day in 0 until days) {
+                val dayEnd = min(windowStart + (day + 1L) * dayMs - 1, hereMs)
+                val level = toleranceLevelOf(toleranceLoad(history, dayEnd, profile))
+                if (level == ToleranceLevel.NONE) continue
 
-            val last = segments.lastOrNull()
-            if (last != null && last.endDay == day && last.level == level) {
-                segments[segments.lastIndex] = last.copy(endDay = day + 1)
-            } else {
-                segments.add(ToleranceSegment(startDay = day, endDay = day + 1, level = level))
+                val last = segments.lastOrNull()
+                if (last != null && last.endDay == day && last.level == level) {
+                    segments[segments.lastIndex] = last.copy(endDay = day + 1)
+                } else {
+                    segments.add(ToleranceSegment(startDay = day, endDay = day + 1, level = level))
+                }
             }
-        }
-        if (segments.isEmpty()) return@mapNotNull null
-        ToleranceChartRow(
-            substanceId = substanceId,
-            name = substancesById[substanceId]?.name ?: substanceId,
-            segments = segments,
-        )
-    }.sortedByDescending { row -> row.segments.maxOf { it.endDay } }
+            if (segments.isEmpty()) return@mapNotNull null
+            ToleranceChartRow(
+                substanceId = substanceId,
+                name = substance.name,
+                segments = segments,
+            )
+        }.sortedByDescending { row -> row.segments.maxOf { it.endDay } }
 
     return rows.take(6)
 }

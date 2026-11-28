@@ -47,6 +47,9 @@ internal object CatalogMapper {
             .executeAsList().groupBy({ it.first }, { it.second })
         val routes = queries.selectAllRoutes { substanceId, route -> substanceId to route }
             .executeAsList().groupBy({ it.first }, { it.second })
+        // Tolerance lines ("Half tolerance: 3 days") feed the dashboard's kinetics.
+        val crossTolerances = queries.selectAllCrossTolerances { substanceId, name -> substanceId to name }
+            .executeAsList().groupBy({ it.first }, { it.second })
         val doses = queries.selectAllDoseRanges { substanceId, route, order, tier, min, max, unit ->
             substanceId to CatalogDoseRange(route, order, tier, min, max, unit)
         }.executeAsList().groupBy({ it.first }, { it.second })
@@ -60,13 +63,7 @@ internal object CatalogMapper {
         }.executeAsList().groupBy({ it.first }, { it.second to it.third })
         StartupClock.mark("catalog queries done")
 
-        // Row mapping is pure and per-row, but it stays SEQUENTIAL: measured on the
-        // 9.4 MB payload of the shipped catalog, every threaded shape lost to one
-        // pass. 8-lane ForkJoin, an 8-thread chunked pool and the common-pool stream
-        // all ran 235-270 ms against 110-125 ms single-threaded (4 GB heap too, so
-        // it is not GC), and loadSubstances() fell from ~340 ms to ~120 ms. The
-        // decode allocates too densely to scale; do not re-parallelise it without
-        // re-measuring.
+        // Single-threaded on purpose: threaded shapes ran 235-270 ms against 110-125 ms; re-measure first.
         return rows.map { raw ->
             val substanceDoses = doses[raw.id].orEmpty()
             val substanceDurations = durations[raw.id].orEmpty()
@@ -91,7 +88,7 @@ internal object CatalogMapper {
                 tmaxMinutes = raw.tmax,
                 addictionPotential = raw.addiction,
                 toxicity = emptyList(),
-                crossTolerances = emptyList(),
+                crossTolerances = crossTolerances[raw.id].orEmpty(),
                 effects = effects[raw.id].orEmpty(),
                 interactionClasses = emptyList(),
                 chemicalProperties = payload?.chemicalProperties,

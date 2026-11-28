@@ -58,6 +58,21 @@ class SubstanceCatalogTest {
     }
 
     @Test
+    fun mapsToleranceLinesIntoTheSubstanceModel() {
+        if (!available) return
+        val lsd = CatalogSource.loadSubstances(withPayload = false).firstOrNull { it.id == "cid:5761" }
+        assertNotNull(lsd, "LSD must map out of the catalog")
+        assertTrue(
+            lsd.crossTolerances.any { it.startsWith("Full tolerance:") },
+            "tolerance lines feed the dashboard kinetics, got ${lsd.crossTolerances}",
+        )
+        assertTrue(
+            lsd.crossTolerances.any { it.startsWith("Zero tolerance:") },
+            "the recovery time must survive the mapping too",
+        )
+    }
+
+    @Test
     fun bundledDatabaseAdvertisesTheGeneratedSchemaVersion() {
         if (!available) return
         val path = System.getProperty("nepenthe.catalog")

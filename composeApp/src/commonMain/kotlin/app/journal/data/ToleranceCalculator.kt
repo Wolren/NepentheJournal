@@ -4,8 +4,10 @@ import androidx.compose.runtime.Immutable
 import app.journal.util.currentTimeMillis
 
 /**
- * Simple tolerance estimate based on recency and frequency of ingestion.
- * Per-substance tolerance levels help gauge current sensitivity.
+ * Tolerance estimate from the journal's dose history, modelled as receptor
+ * desensitisation rather than recency alone: see [toleranceLoad]. A single dose
+ * reads LOW for days, a heroic dose climbs to HIGH within hours, and a
+ * substance whose source claims no tolerance never reads above NONE.
  *
  * Instance-based so callers (Composables) can hold a `remember`-ed instance
  * and get proper caching without static state leaking across tests.
@@ -22,27 +24,10 @@ data class ToleranceInfo(
     val lastDoseUnit: String,
     val lastDoseRoute: String,
     val lastDoseTimestamp: Long,
-    val totalDosesLast30Days: Int
+    val totalDosesLast30Days: Int,
+    /** Modelled load as a 0..1 meter fill; the HIGH threshold is full. */
+    val fraction: Double = 0.0,
 )
-
-enum class ToleranceLevel {
-    HIGH, MEDIUM, LOW, NONE
-}
-
-/**
- * The level rule itself, shared so the calculator and anything that has to
- * replay tolerance over a past window (the session timeline's tolerance
- * chart) always agree on where the boundaries are.
- *
- * @param daysSinceLastDose days between the reference moment and the dose
- * @param dosesLast30Days doses of that substance in the 30 days before it
- */
-fun toleranceLevelFor(daysSinceLastDose: Double, dosesLast30Days: Int): ToleranceLevel = when {
-    daysSinceLastDose <= 3 && dosesLast30Days >= 2 -> ToleranceLevel.HIGH
-    daysSinceLastDose <= 7 -> ToleranceLevel.MEDIUM
-    daysSinceLastDose <= 14 -> ToleranceLevel.LOW
-    else -> ToleranceLevel.NONE
-}
 
 class ToleranceCalculator(private val repo: IJournalRepository) {
 
@@ -75,38 +60,43 @@ class ToleranceCalculator(private val repo: IJournalRepository) {
         // A past bound is the reconstruction moment, not the live clock.
         val reference = if (until < now) until else now
 
-        val cutoff = reference - 45L * dayMs
-        val recentDoses = repo.doses.value.filter { it.timestamp > cutoff && it.timestamp <= until }
+        val result = repo.doses.value
+            .filter { it.timestamp <= until }
+            .groupBy { it.substanceId }
+            .mapNotNull { (substanceId, allDoses) ->
+                val substance = repo.getSubstance(substanceId) ?: return@mapNotNull null
+                val profile = toleranceProfileOf(substance)
+                // Six half-lives is 1.5 percent of a load; a short half-life still keeps 45 days.
+                val cutoff = reference - toleranceLookbackMs(profile)
+                val doses = allDoses.filter { it.timestamp > cutoff }
+                if (doses.isEmpty()) return@mapNotNull null
 
-        val dosesBySubstance = recentDoses.groupBy { it.substanceId }
+                val sorted = doses.sortedByDescending { it.timestamp }
+                val mostRecent = sorted.first()
 
-        val result = dosesBySubstance.mapNotNull { (substanceId, doses) ->
-            val substance = repo.getSubstance(substanceId) ?: return@mapNotNull null
-            val sorted = doses.sortedByDescending { it.timestamp }
-            val mostRecent = sorted.first()
+                val elapsedMs = reference - mostRecent.timestamp
+                val daysSince = elapsedMs / (dayMs.toDouble())
+                val hoursSince = elapsedMs / 3600000L
 
-            val elapsedMs = reference - mostRecent.timestamp
-            val daysSince = elapsedMs / (dayMs.toDouble())
-            val hoursSince = elapsedMs / 3600000L
+                val dosesLast30Days = sorted.count { reference - it.timestamp < 30L * dayMs }
 
-            val dosesLast30Days = sorted.count { reference - it.timestamp < 30L * dayMs }
+                val load = if (profile != null) toleranceLoad(doses, reference, profile) else 0.0
 
-            val level = toleranceLevelFor(daysSince, dosesLast30Days)
-
-            ToleranceInfo(
-                substanceName = substance.name,
-                substanceId = substanceId,
-                substanceClass = substance.substanceClass,
-                level = level,
-                daysSinceLastDose = daysSince,
-                hoursSinceLastDose = hoursSince,
-                lastDoseAmount = mostRecent.amount,
-                lastDoseUnit = mostRecent.unit,
-                lastDoseRoute = mostRecent.routeOfAdministration,
-                lastDoseTimestamp = mostRecent.timestamp,
-                totalDosesLast30Days = dosesLast30Days
-            )
-        }.sortedBy { it.daysSinceLastDose }
+                ToleranceInfo(
+                    substanceName = substance.name,
+                    substanceId = substanceId,
+                    substanceClass = substance.substanceClass,
+                    level = toleranceLevelOf(load),
+                    daysSinceLastDose = daysSince,
+                    hoursSinceLastDose = hoursSince,
+                    lastDoseAmount = mostRecent.amount,
+                    lastDoseUnit = mostRecent.unit,
+                    lastDoseRoute = mostRecent.routeOfAdministration,
+                    lastDoseTimestamp = mostRecent.timestamp,
+                    totalDosesLast30Days = dosesLast30Days,
+                    fraction = toleranceFractionOf(load),
+                )
+            }.sortedBy { it.daysSinceLastDose }
 
         cachedVersion = currentVersion
         cachedNowBucket = nowBucket

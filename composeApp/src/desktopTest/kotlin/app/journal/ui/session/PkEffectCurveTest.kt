@@ -2,6 +2,7 @@ package app.journal.ui.session
 
 import app.journal.model.Dose
 import app.journal.model.Substance
+import app.journal.util.doseBandMidpointMg
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -134,10 +135,10 @@ class PkEffectCurveTest {
 
     @Test
     fun bandMidpointHandlesMilligramsMicrogramsAndGrams() {
-        assertEquals(162.5, bandMidpointMg("75-250 mg")!!, 0.001)
-        assertEquals(0.01, bandMidpointMg("10 µg")!!, 0.0001)
-        assertEquals(2000.0, bandMidpointMg("1-3 g")!!, 0.001)
-        assertNull(bandMidpointMg("plenty"))
+        assertEquals(162.5, doseBandMidpointMg("75-250 mg")!!, 0.001)
+        assertEquals(0.01, doseBandMidpointMg("10 µg")!!, 0.0001)
+        assertEquals(2000.0, doseBandMidpointMg("1-3 g")!!, 0.001)
+        assertNull(doseBandMidpointMg("plenty"))
     }
 
     @Test

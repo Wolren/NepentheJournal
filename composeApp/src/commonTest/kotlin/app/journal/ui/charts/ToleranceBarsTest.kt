@@ -7,23 +7,39 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+/**
+ * The history chart replays the same kinetics the dashboard uses, one level per
+ * day end. The numbers here are the model's, so a drift in either surface fails
+ * both suites.
+ */
 class ToleranceBarsTest {
 
     private val dayMs = 86_400_000L
     private val here = 1_700_000_000_000L
 
-    private val substances = mapOf(
-        "sub:1" to Substance(
-            id = "sub:1", createdAt = 0L, updatedAt = 0L, deviceOrigin = "test",
-            name = "LSD", substanceClass = listOf("Classical Psychedelic"),
-            cachedAt = 0L, sourceVersion = "test",
-        )
+    private fun lsd(id: String = "sub:1", name: String = "LSD") = Substance(
+        id = id, createdAt = 0L, updatedAt = 0L, deviceOrigin = "test",
+        name = name, substanceClass = listOf("Classical Psychedelic"),
+        dosageBands = mapOf("common" to "75-150 µg"),
+        crossTolerances = listOf(
+            "Full tolerance: almost immediately after ingestion",
+            "Zero tolerance: 5 days",
+        ),
+        cachedAt = 0L, sourceVersion = "test",
     )
 
-    private fun dose(id: String, substanceId: String, timestamp: Long) = Dose(
+    private val substances = mapOf("sub:1" to lsd())
+
+    private fun dose(
+        id: String,
+        substanceId: String,
+        timestamp: Long,
+        amount: Double = 100.0,
+        unit: String = "µg",
+    ) = Dose(
         id = id, createdAt = 0L, updatedAt = 0L, deviceOrigin = "test",
         sessionId = "s:$id", substanceId = substanceId,
-        routeOfAdministration = "Oral", amount = 100.0, unit = "mg",
+        routeOfAdministration = "Oral", amount = amount, unit = unit,
         timestamp = timestamp,
     )
 
@@ -33,7 +49,13 @@ class ToleranceBarsTest {
     }
 
     @Test
-    fun singleRecentDoseDecaysFromMedium() {
+    fun aSubstanceMissingFromTheMapHasNoKinetics() {
+        val rows = buildToleranceRows(listOf(dose("d:1", "sub:1", here - dayMs)), here, emptyMap())
+        assertTrue(rows.isEmpty(), "without the substance there is no schedule to draw")
+    }
+
+    @Test
+    fun aSingleTypicalDoseDecaysFromLow() {
         val rows = buildToleranceRows(
             listOf(dose("d:1", "sub:1", here - 5 * dayMs)),
             here,
@@ -41,22 +63,47 @@ class ToleranceBarsTest {
         )
         assertEquals(1, rows.size)
         assertEquals("LSD", rows[0].name)
-        // Day 25's end is the first one that reaches the dose (day-end timestamp a millisecond short of the day boundary).
-        assertEquals(listOf(ToleranceSegment(25, 30, ToleranceLevel.MEDIUM)), rows[0].segments)
+        // Day 25 ends one day after the dose; the level holds LOW for three days, then fades.
+        assertEquals(listOf(ToleranceSegment(25, 28, ToleranceLevel.LOW)), rows[0].segments)
     }
 
     @Test
-    fun twoRecentDosesAreHighAtTheEnd() {
+    fun twoDailyDosesReadLowThenMedium() {
         val rows = buildToleranceRows(
             listOf(
                 dose("d:1", "sub:1", here - 2 * dayMs),
-                dose("d:2", "sub:1", here - 1 * dayMs),
+                dose("d:2", "sub:1", here - dayMs),
             ),
             here,
             substances,
         )
         assertEquals(1, rows.size)
-        assertEquals(listOf(ToleranceSegment(28, 30, ToleranceLevel.HIGH)), rows[0].segments)
+        assertEquals(
+            listOf(
+                ToleranceSegment(28, 29, ToleranceLevel.LOW),
+                ToleranceSegment(29, 30, ToleranceLevel.MEDIUM),
+            ),
+            rows[0].segments,
+        )
+    }
+
+    @Test
+    fun aHeavyDoseWalksHighMediumLow() {
+        val rows = buildToleranceRows(
+            listOf(dose("d:1", "sub:1", here - 10 * dayMs, amount = 2_000.0)),
+            here,
+            substances,
+            days = 90,
+        )
+        assertEquals(1, rows.size)
+        assertEquals(
+            listOf(
+                ToleranceSegment(80, 81, ToleranceLevel.HIGH),
+                ToleranceSegment(81, 83, ToleranceLevel.MEDIUM),
+                ToleranceSegment(83, 86, ToleranceLevel.LOW),
+            ),
+            rows[0].segments,
+        )
     }
 
     @Test
@@ -80,40 +127,17 @@ class ToleranceBarsTest {
     }
 
     @Test
-    fun longWindowReachesTheOldDecayTail() {
-        // A 90-day window has to reach back far enough: the dose sits 10 days before "here"
-        val rows = buildToleranceRows(
-            listOf(dose("d:1", "sub:1", here - 10 * dayMs)),
-            here,
-            substances,
-            days = 90,
-        )
-        assertEquals(1, rows.size)
-        assertEquals(
-            listOf(
-                ToleranceSegment(80, 87, ToleranceLevel.MEDIUM),
-                ToleranceSegment(87, 90, ToleranceLevel.LOW),
-            ),
-            rows[0].segments,
-        )
-    }
-
-    @Test
     fun recentMostActiveSubstanceComesFirstAndRowsAreCapped() {
         val doses = mutableListOf<Dose>()
         val map = mutableMapOf<String, Substance>()
         for (i in 1..7) {
             val id = "sub:$i"
-            map[id] = Substance(
-                id = id, createdAt = 0L, updatedAt = 0L, deviceOrigin = "test",
-                name = "Sub$i", substanceClass = listOf("Class"),
-                cachedAt = 0L, sourceVersion = "test",
-            )
-            doses.add(dose("d:$i", id, here - i * dayMs))
+            map[id] = lsd(id = id, name = "Sub$i")
+            doses.add(dose("d:$i", id, here - i * 3 * 3_600_000L, amount = 2_000.0))
         }
         val rows = buildToleranceRows(doses, here, map)
         assertEquals(6, rows.size, "capped at six rows")
-        assertEquals("Sub1", rows[0].name)
+        assertEquals("Sub1", rows[0].name, "the most recent dose leads")
         assertEquals("Sub6", rows[5].name)
     }
 }

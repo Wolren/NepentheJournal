@@ -519,7 +519,7 @@ fun SubstanceDetailScreen(
 
         item {
             if (allDosesForSubstance.isNotEmpty()) {
-                ToleranceTimelineSection(doses = allDosesForSubstance)
+                ToleranceTimelineSection(doses = allDosesForSubstance, substance = substance)
             }
         }
 

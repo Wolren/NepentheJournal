@@ -108,6 +108,33 @@ fun typicalDoseBand(bands: Map<String, String>): TypicalDoseBand? {
 private val referenceBandOrder = listOf("common", "strong", "light", "threshold")
 
 /**
+ * Mass of one dose in milligrams: mass units convert, volume and count units
+ * return null so a caller can tell "100 µg" from "1 blotter".
+ */
+fun doseAmountMg(amount: Double, unit: String): Double? {
+    if (!amount.isFinite() || amount <= 0.0) return null
+    val factor = when (canonicalDoseUnit(unit)) {
+        "µg" -> 0.001
+        "mg" -> 1.0
+        "g" -> 1_000.0
+        "ng" -> 0.000001
+        "kg" -> 1_000_000.0
+        else -> return null
+    }
+    return amount * factor
+}
+
+/** Midpoint of a mass band in mg ("75-150 µg" -> 0.1125); null for other units. */
+fun doseBandMidpointMg(text: String): Double? {
+    val band = parseDoseBand(text) ?: return null
+    return doseAmountMg((band.min + band.max) / 2.0, band.unit)
+}
+
+/** Typical dose in mg: the midpoint of the band the unit default comes from. */
+fun typicalDoseMg(bands: Map<String, String>): Double? =
+    typicalDoseBand(bands)?.let { doseBandMidpointMg(it.text) }
+
+/**
  * Reference amount for a dot meter: the top of the band that best describes a
  * typical dose, but only when that band is expressed in [unit]. Returns null
  * when the substance carries no bands for this unit, so callers can fall back

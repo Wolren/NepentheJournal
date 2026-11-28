@@ -14,12 +14,21 @@ Nepenthe Journal is free software under GPL-3.0-or-later.
   is dosed in, read from its typical dosage band: LSD starts in µg, GHB in g,
   LSA in seeds. A "Typical 75-150 µg" line under the amount names the band the
   default came from.
+- The dashboard's tolerance level is modelled as tachyphylaxis instead of
+  recency alone. A dose loads the receptor pool with dose saturation, the load
+  climbs in over the onset and halves every recovery half-life; both times come
+  from the substance's own source lines ("almost immediately after ingestion",
+  "Half tolerance: 3 days", "Zero tolerance: 5 days"). The meter now tracks the
+  load, so two cards at the same level still differ in size.
 
 ### Fixed
 
 - A quick-log link with no unit wrote mg for every substance, so 100 for LSD
   landed as 100 mg. The link now takes the substance's typical unit and keeps
   an explicit unit when the link names one.
+- A single LSD dose read MEDIUM the moment it was logged, whatever its size, and
+  2 mg read the same as 100 µg. Tolerance now starts at zero, rises within
+  hours, and a 2 mg dose reads HIGH an hour in while 100 µg stays LOW.
 
 ## [0.3.0] - 2026-11-23
 
