@@ -40,7 +40,7 @@ sha256sum composeApp/build/outputs/apk/release/*.apk
 | No machine-specific paths in build files | yes |
 | JDK: F-Droid uses JDK 17 | yes (compileOptions VERSION_17) |
 | AGP/SDK resolved from `ANDROID_HOME` | yes (no sdk.dir needed) |
-| Version code / name in `defaultConfig` | yes (`versionCode 4`, `versionName 0.4.0`) |
+| Version code / name in `defaultConfig` | yes (`versionCode 5`, `versionName 0.4.1`) |
 | Release build reproducible | verified by CI workflow |
 | License metadata | GPL-3.0, LICENSE file at repo root |
 | Anti-features | none (no ads, no tracking, no non-free deps) |
@@ -76,17 +76,17 @@ Repo: https://github.com/Wolren/NepentheJournal.git
 Binaries: https://github.com/Wolren/NepentheJournal/releases/download/v%v/app-journal-nepenthe-%v.apk
 
 Builds:
-  - versionName: 0.4.0
-    versionCode: 4
-    commit: v0.4.0
+  - versionName: 0.4.1
+    versionCode: 5
+    commit: v0.4.1
     prebuild: python3 scripts/build_substance_db.py
     gradle:
       - yes
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 0.4.0
-CurrentVersionCode: 4
+CurrentVersion: 0.4.1
+CurrentVersionCode: 5
 ```
 
    Adjust `subdir`, `prebuild`, and `Binaries` to the actual layout.

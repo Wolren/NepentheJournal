@@ -8,6 +8,28 @@ Nepenthe Journal is free software under GPL-3.0-or-later.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-30
+
+The 0.4.0 Android build died on Android 11 and 12 when a substance or a session
+opened. This release fixes that crash and takes the companion out of every
+phone build.
+
+### Fixed
+
+- Android 11 and 12 crashed with `java.lang.VerifyError: Verifier rejected class
+  ... register v2 has type Reference: java.nio.ByteBuffer but expected Reference:
+  java.lang.Object[]` when a substance or a session opened. R8 had merged Netty's
+  `java.lang.invoke.VarHandle` accessors into Compose call sites; those API levels
+  have no `VarHandle` class, so the ART verifier rejected the whole merged class.
+  Netty classes are now pinned out of every merge, and the release gate rejects
+  an APK that makes a VarHandle call from a class outside `io.netty`.
+
+### Removed
+
+- Phones no longer carry the companion. The pet sheet, the companion settings
+  card and the floating overlay compile to nothing in the Android and iOS
+  builds. The desktop build keeps them unchanged.
+
 ## [0.4.0] - 2026-11-28
 
 Every dose surface opens in the unit the substance is dosed in, tolerance reads

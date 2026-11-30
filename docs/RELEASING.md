@@ -23,8 +23,8 @@ The Release workflow fails its version guard when these drift:
    GitHub prerelease:
 
    ```bash
-   git tag v0.4.0
-   git push origin v0.4.0
+   git tag v0.4.1
+   git push origin v0.4.1
    ```
 
 5. The Release workflow re-checks the version guard, builds all three
@@ -83,7 +83,7 @@ workstation emulator; shipped builds stay arm-only.
   arm64. Artifacts are unsigned; right-click Open on first launch. The
   macOS block sets its own `packageVersion = "1.0.0"`: jpackage rejects a
   leading zero for the app bundle (Apple CFBundleShortVersionString rule),
-  so the Apple bundlers see 1.0.0 while everything else stays 0.4.0. Bump
+  so the Apple bundlers see 1.0.0 while everything else stays 0.4.1. Bump
   this value together with the other surfaces on a version change (any
   nonzero-first version).
 - **Windows signing**: when `WINDOWS_SIGN_PFX_BASE64` or `WINDOWS_SIGN_THUMBPRINT`
@@ -97,4 +97,7 @@ workstation emulator; shipped builds stay arm-only.
   secrets); F-Droid builds from source (`fdroid.yml` reproducibility gate).
   The GitHub Ubuntu image ships a licensed Android SDK, so neither workflow
   uses `android-actions/setup-android` (its default package list fails on
-  the removed sdkmanager `tools` package).
+  the removed sdkmanager `tools` package). The Release workflow rejects an APK
+  whose dex puts `java.lang.invoke.VarHandle` bytecode outside `io.netty`:
+  `python3 scripts/verify_dex_forbidden_calls.py dist/*.apk`. Android 11 and 12
+  have no `VarHandle`, and a merged class dies with `VerifyError` on load.
