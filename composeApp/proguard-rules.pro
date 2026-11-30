@@ -42,6 +42,15 @@
 -keep class javax.jmdns.** { *; }
 -dontwarn javax.jmdns.**
 
+# --- Netty and java.lang.invoke.VarHandle ---------------------------------
+# Android has no VarHandle before API 33. Netty hides every VarHandle accessor
+# behind a platform check, but R8 merged those classes into Compose call sites,
+# and the ART verifier then rejected the whole merged class with VerifyError on
+# Android 11. Pinned classes stay separate and load only where VarHandle exists.
+# scripts/verify_dex_forbidden_calls.py enforces the outcome on the built APK.
+-keep class io.netty.** { *; }
+-dontwarn io.netty.**
+
 # --- BouncyCastle ---------------------------------------------------------
 # The provider is registered by fully qualified class name (bcprov/bcpkix).
 -keep class org.bouncycastle.** { *; }
