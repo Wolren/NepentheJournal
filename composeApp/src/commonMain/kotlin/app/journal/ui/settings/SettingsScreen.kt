@@ -36,17 +36,16 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import app.journal.data.IJournalRepository
 import app.journal.ui.LocalJournalRepository
 import app.journal.sync.*
+import app.journal.ui.CompanionSettingsCard
 import app.journal.ui.theme.*
 import app.journal.ui.components.*
 import app.journal.util.currentTimeMillis
 import app.journal.util.formatRelativeTime
-import app.journal.ui.pet.availablePets
 import app.journal.util.isDesktopPlatform
 import app.journal.util.PlatformFile
 import app.journal.ui.settings.detail.SyncSettingsCallbacks
 import app.journal.ui.settings.detail.SyncSettingsUiState
 import app.journal.ui.settings.detail.*
-import app.journal.ui.pet.CompanionCard
 import app.journal.ui.keybind.KeybindCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -90,8 +89,6 @@ fun SettingsScreen(
     var editGithubGreen by remember(themeConfig) { mutableStateOf(themeConfig.githubGreenActivity) }
     var editPharmacologyChart by remember(themeConfig) { mutableStateOf(themeConfig.pharmacologyChart) }
     var editSourcePriority by remember(themeConfig) { mutableStateOf(themeConfig.pharmacologySourcePriority) }
-    // Decoded once per screen: the companion card only exists where a pet can actually load.
-    val hasPets = remember { availablePets().isNotEmpty() }
 
     fun currentEditConfig(): ThemeConfig = ThemeConfig(
         baseTheme = editBaseTheme, primaryColor = editPrimary, secondaryColor = editSecondary,
@@ -233,8 +230,8 @@ fun SettingsScreen(
             applyTheme = { applyTheme() }
         ) }
 
-        // The companion appears wherever a pet loads; keybinds need a keyboard, so desktop only.
-        if (visible(SettingsCategory.APPEARANCE) && hasPets) item { CompanionCard() }
+        // Desktop only: the phone builds carry no companion at all.
+        if (visible(SettingsCategory.APPEARANCE)) item { CompanionSettingsCard() }
         if (visible(SettingsCategory.PREFERENCES) && isDesktopPlatform()) item { KeybindCard() }
 
         if (visible(SettingsCategory.PREFERENCES)) item {

@@ -69,10 +69,6 @@ import app.journal.util.currentTimeMillis
 import app.journal.util.isDesktopPlatform
 import app.journal.util.isSoftwareRender
 import app.journal.util.platformDeviceOrigin
-import app.journal.ui.pet.PetCompanion
-import app.journal.ui.pet.PetCorner
-import app.journal.ui.pet.PetManager
-import app.journal.ui.pet.PetState
 import app.journal.ui.keybind.KeybindManager
 import app.journal.util.TimeDisplayMode
 import app.journal.ui.components.SubstanceLibraryGate
@@ -181,7 +177,6 @@ internal fun AppNavigation(
     val libraryReady by DataInitializer.libraryReadyFlow.collectAsState()
     val paletteSubstances by repo.substances.collectAsState()
     val paletteSessions by repo.sessions.collectAsState()
-    val petSettings by PetManager.instance.settings.collectAsState()
     val keybinds by KeybindManager.instance.settings.collectAsState()
 
     Surface(
@@ -591,19 +586,8 @@ internal fun AppNavigation(
                 }  // closes Box wrapper (background flash fix)
             }  // closes AnimatedContent transitionSpec
 
-            if (petSettings.enabled) {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(20.dp),
-                    contentAlignment = when (petSettings.corner) {
-                        PetCorner.TOP_START -> Alignment.TopStart
-                        PetCorner.TOP_END -> Alignment.TopEnd
-                        PetCorner.BOTTOM_START -> Alignment.BottomStart
-                        PetCorner.BOTTOM_END -> Alignment.BottomEnd
-                    }
-                ) {
-                    PetCompanion(state = if (liveSessionId != null) PetState.RUNNING else PetState.IDLE)
-                }
-            }
+            // Desktop only; the phone builds compile these to nothing.
+            CompanionOverlay(running = liveSessionId != null)
             if (showPalette) {
                 // Built on first open: a 1675-substance command list costs a launch nothing until then.
                 val commands = remember(paletteSubstances, paletteSessions) {

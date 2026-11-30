@@ -1,7 +1,5 @@
 package app.journal.ui.pet
 
-import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.ImageBitmap
 import app.journal.util.PlatformFile
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -31,26 +29,6 @@ data class PetSettings(
     val corner: PetCorner = PetCorner.BOTTOM_END,
 )
 
-/** One installed petdex set: a slug plus the name its manifest declares. */
-data class PetInfo(val slug: String, val displayName: String)
-
-/** A decoded spritesheet plus the clips it declares. */
-@Immutable
-class PetSheet(
-    val image: ImageBitmap,
-    val frameWidth: Int,
-    val frameHeight: Int,
-    val clips: List<PetClip>,
-) {
-    fun clip(name: String): PetClip? = clips.firstOrNull { it.name == name }
-}
-
-/** Installed pets, read from the petdex folders on desktop; empty where the platform has none. */
-expect fun availablePets(): List<PetInfo>
-
-/** Decodes one pet's spritesheet, or null when the slug is missing. */
-expect fun loadPetSheet(slug: String): PetSheet?
-
 /** Persists the companion choice so a restart keeps the same pet and corner. */
 object PetStore {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -76,6 +54,7 @@ object PetStore {
     }
 }
 
+/** Holds the companion choice and its one-shot reactions; the rendering is desktop-only. */
 class PetManager private constructor() {
     private val _settings = MutableStateFlow(PetStore.load())
     val settings: StateFlow<PetSettings> = _settings.asStateFlow()
